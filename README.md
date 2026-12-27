@@ -72,7 +72,7 @@ A Windows program that layers left-ear and right-ear ASMR scenes so both ears ar
 
 설치 프로그램은 없습니다. 압축을 풀고 bat 파일을 실행하면 됩니다.
 
-1. [최신 릴리스](../../releases/latest)에서 `ASMR-Binaural-Editor-v1.0.0.zip`을 받습니다. `Source code`와 `update`가 붙은 파일은 처음 설치용이 아닙니다.
+1. [최신 릴리스](../../releases/latest)에서 `ASMR-Binaural-Editor-v1.0.1.zip`을 받습니다. `Source code`와 `update`가 붙은 파일은 처음 설치용이 아닙니다.
 2. 압축을 풉니다. 한글이 없는 경로를 권장합니다. (예: `C:\ASMR Binaural Editor`)
 3. `ASMR Binaural Editor.bat`을 두 번 누릅니다.
 4. 처음 실행할 때는 필요한 파일을 받습니다. 끝날 때까지 검은 창을 닫지 마세요.
@@ -137,7 +137,7 @@ A Windows program that layers left-ear and right-ear ASMR scenes so both ears ar
 아니요. 원본은 읽기만 하고 결과는 새 파일로 저장합니다.
 
 **내 음원이 인터넷으로 전송되나요?**<br>
-분석과 편집은 PC 안에서 합니다. 인터넷은 필요한 파일을 받을 때 씁니다.
+분석과 편집은 PC 안에서 합니다. 인터넷은 필요한 파일을 받고 새 버전을 확인할 때 씁니다.
 
 **처음 분석이 오래 걸려요.**<br>
 첫 분석은 원래 느립니다. 분석 결과를 저장해 두고 다음에 다시 씁니다.
@@ -153,8 +153,10 @@ A Windows program that layers left-ear and right-ear ASMR scenes so both ears ar
 
 ## 주의 사항
 
+1.0.1부터는 프로그램을 켤 때 새 버전이 있으면 업데이트할지 묻습니다. `예`를 누르면 학습 결과와 설정은 두고 프로그램 파일만 바꾼 뒤 다시 켭니다. 자동 확인은 `설정` 메뉴에서 켜고 끌 수 있고, `도움말` 메뉴에서 직접 확인할 수도 있습니다. 1.0.0에서 올릴 때는 아래 방법으로 한 번 직접 업데이트해야 합니다.
+
 > [!IMPORTANT]
-> **업데이트할 때는 반드시 `update`가 붙은 파일을 쓰세요.** 전체 압축 파일로 덮어쓰면 **학습한 결과가 사라지고** 설정도 처음 상태가 됩니다.
+> **직접 업데이트할 때는 반드시 `update`가 붙은 파일을 쓰세요.** 전체 압축 파일로 덮어쓰면 **학습한 결과가 사라지고** 설정도 처음 상태가 됩니다.
 >
 > 1. 프로그램을 닫습니다.
 > 2. `ASMR-Binaural-Editor-v버전-update.zip`의 압축을 풉니다.
@@ -245,7 +247,7 @@ Settings
 
 There is no installer. Extract the archive and run the bat file.
 
-1. Download `ASMR-Binaural-Editor-v1.0.0.zip` from the [latest release](../../releases/latest). `Source code` and the `update` file are not for a first install.
+1. Download `ASMR-Binaural-Editor-v1.0.1.zip` from the [latest release](../../releases/latest). `Source code` and the `update` file are not for a first install.
 2. Extract it. A path without non-English characters is recommended (for example `C:\ASMR Binaural Editor`).
 3. Double-click `ASMR Binaural Editor.bat`.
 4. The first run downloads the required files. Do not close the console window until it finishes.
@@ -310,7 +312,7 @@ In the `audio` folder inside the output folder. `Open Audio Folder` opens it.
 No. They are only read, and results are saved as new files.
 
 **Is my audio uploaded anywhere?**<br>
-Analysis and editing run on your PC. The internet is used to download required files.
+Analysis and editing run on your PC. The internet is used to download required files and to check for new versions.
 
 **The first analysis is slow.**<br>
 That is expected. The analysis is saved and reused next time.
@@ -326,8 +328,10 @@ Open an [issue](../../issues) with your Windows version, program version and wha
 
 ## Cautions
 
+From 1.0.1 the program asks to update when a new version is available at startup. `Yes` replaces the program files, keeps your training results and settings, and restarts. The automatic check can be turned on or off in the `Settings` menu, and you can check manually in the `Help` menu. Updating from 1.0.0 has to be done by hand once, as below.
+
 > [!IMPORTANT]
-> **Always use the `update` file to update.** Overwriting with the full archive **erases your training results** and resets your settings.
+> **Always use the `update` file to update by hand.** Overwriting with the full archive **erases your training results** and resets your settings.
 >
 > 1. Close the program.
 > 2. Extract `ASMR-Binaural-Editor-v<version>-update.zip`.

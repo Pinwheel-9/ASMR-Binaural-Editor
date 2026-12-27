@@ -1,7 +1,7 @@
 import array, csv, hashlib, json, math, os, platform, re, shutil, subprocess, sys, tempfile, threading, time, traceback, wave
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
-import dpi, ear_ranges, i18n, learn_ui, migrate, review
+import dpi, ear_ranges, i18n, learn_ui, migrate, review, updater
 from dpi import dp
 
 try:
@@ -10,7 +10,7 @@ try:
 except ImportError:
     DND_FILES, BASE = None, tk.Tk
 
-VERSION = "1.0.0"                      # 창 제목과 로그에 표시. 새로 배포할 때 올림
+VERSION = "1.0.1"                      # 창 제목과 로그에 표시. 새로 배포할 때 올림
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
 
 
@@ -410,6 +410,14 @@ def tell_running():
     root.destroy()
 
 
+def start_again(root):                 # bat 으로 다시 켜야 새 버전에 필요한 패키지도 설치됨
+    if sys.platform.startswith("win"):
+        import ctypes
+        from ctypes import wintypes
+        ctypes.windll.kernel32.CloseHandle(wintypes.HANDLE(_single))     # 안 풀면 '이미 켜져 있음'이 됨
+        os.startfile(os.path.join(root, "ASMR Binaural Editor.bat"))
+
+
 def kill_tree(proc):                   # 편집 프로세스와 그 아래 ffmpeg 까지 끝냄
     if proc.poll() is not None:
         return
@@ -471,6 +479,7 @@ class App(BASE):
         self.flags = {k: tk.BooleanVar(value=d) for k, _, d in FLAGS}
         self.choices = {k: S(value=next(iter(o))) for k, _, o in CHOICES}
         self.loaded, self.proc, self.photo, self.segs = {}, None, None, {}
+        self.updating, self.restart = False, False
         self.play_vol, self.playing, self.player = tk.DoubleVar(value=100), False, None
         self.jobs, self.keys, self.view = [], {}, None        # 대기열, 항목별 구간 이름, 보고 있는 항목
         self.pending, self.running, self.stopped, self.dirty = [], None, False, False
@@ -631,6 +640,89 @@ class App(BASE):
             menu.add_radiobutton(label=name, value=code, variable=self.language, command=self.set_language)
         return menu
 
+    # ---- 업데이트
+    def update_off(self):                  # 이 파일이 있으면 켤 때 확인하지 않음
+        return os.path.join(self.base, "update_off.txt")
+
+    def set_auto_update(self):
+        try:
+            if self.auto_update.get():
+                if os.path.exists(self.update_off()):
+                    os.remove(self.update_off())
+            else:
+                open(self.update_off(), "w").close()
+        except OSError as e:
+            messagebox.showerror("오류", f"설정을 저장하지 못했습니다: {e}")
+
+    def in_background(self, work, done):   # 인터넷을 쓰는 일은 화면이 멈추지 않게 따로. done(결과, 오류)
+        box = []
+
+        def run():
+            try:
+                box.append((work(), None))
+            except Exception as e:
+                box.append((None, e))
+
+        def poll():
+            if box:
+                done(*box[0])
+            else:
+                self.after(200, poll)
+        threading.Thread(target=run, daemon=True).start()
+        self.after(200, poll)
+
+    def check_update(self, manual=False):
+        if self.updating:
+            return
+
+        def done(info, error):
+            self.updating = False
+            if error:
+                if manual:
+                    messagebox.showwarning("알림", f"업데이트를 확인하지 못했습니다: {error}")
+            elif info:
+                self.offer_update(info)
+            elif manual:
+                messagebox.showinfo("알림", f"최신 버전입니다. (v{VERSION})")
+        self.updating = True
+        self.in_background(lambda: updater.check(VERSION), done)
+
+    def busy(self):                        # 작업 중이거나 다른 창이 떠 있으면 방해하지 않음
+        return self.proc is not None or self.grab_current() is not None
+
+    def offer_update(self, info):
+        if self.busy():
+            return self.after(5000, self.offer_update, info)
+        if self.updating or not messagebox.askyesno(
+                "업데이트", f"새 버전 v{info['version']} 이 나왔습니다. (지금 v{VERSION})\n"
+                "지금 업데이트할까요? 프로그램이 다시 켜집니다."):
+            return
+
+        def done(path, error):
+            if error:
+                self.updating = False
+                return messagebox.showerror("오류", f"업데이트하지 못했습니다: {error}")
+            self.install_update(path, info["version"])
+        self.updating = True
+        self.in_background(lambda: updater.download(info), done)
+
+    def install_update(self, path, version):
+        if self.busy():                    # 받는 동안 작업을 시작했으면 끝난 뒤에
+            return self.after(5000, self.install_update, path, version)
+        try:
+            updater.apply(path, os.path.dirname(self.base), version)
+        except Exception as e:
+            self.updating = False
+            new_log("error", traceback.format_exc())
+            return messagebox.showerror("오류", f"업데이트하지 못했습니다: {e}")
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        self.restart = True
+        self.on_close()
+
     def set_language(self):
         try:
             i18n.save(self.language.get())
@@ -652,7 +744,8 @@ class App(BASE):
                              ("학습", (("검토 전 학습", lambda: learn_ui.before_review(self)),
                                       ("검토 후 학습", lambda: learn_ui.after_review(self)),
                                       ("마지막 학습 되돌리기", lambda: learn_ui.undo(self)))),
-                             ("도움말", (("사용 안내", lambda: self.open_doc("README.txt")),
+                             ("도움말", (("업데이트 확인", lambda: self.check_update(manual=True)),
+                                       ("사용 안내", lambda: self.open_doc("README.txt")),
                                        ("라이선스 안내", lambda: self.open_doc("THIRD_PARTY_NOTICES.txt"))))):
             sub = tk.Menu(menu, tearoff=False); menu.add_cascade(label=title, menu=sub)
             for t, cmd in items:
@@ -660,6 +753,8 @@ class App(BASE):
             if title == "설정":
                 sub.add_separator()
                 sub.add_cascade(label="언어 / Language", menu=self.language_menu(sub))
+                self.auto_update = tk.BooleanVar(value=not os.path.exists(self.update_off()))
+                sub.add_checkbutton(label="켤 때 업데이트 확인", variable=self.auto_update, command=self.set_auto_update)
         self.config(menu=menu)
 
         page = self.page = ttk.Frame(self)      # 화면 전체를 담는 틀(창 크기를 끄는 동안 고정, hold_size)
@@ -966,21 +1061,11 @@ class App(BASE):
         self.map.bind("<Configure>", lambda e: self.after_resize("map", self.draw_map))
 
         self.rows, self.scrollers = {}, []     # 설정 이름 → (입력 칸, 이름 글자, 설명 글자, 원래 설명)
+        self.settings_tabs, self.built = {}, None     # 설정 탭 → (이름, 항목, 내용 틀). 보고 있는 탭만 만듦
         for name, fields in FIELDS.items():
-            body = self.scroll_tab(tab(name))
-            if name in NOTES:
-                self.wrap_label(body, NOTES[name], INK, bg="#E3ECFB", padx=10, pady=6).pack(fill="x", padx=(0, 8))
-            info = {k: (label, help_) for k, label, _, help_ in fields}
-            info.update({k: (label, None) for k, label, _ in FLAGS})
-            used = []
-            for title, keys in SECTIONS[name]:
-                self.add_table(body, title, [(k, *info[k]) for k in keys.split()])
-                used += keys.split()
-            folded = [(k, *info[k]) for k in ("center_remove", *(f[0] for f in fields))
-                      if k in FOLDED and (k != "center_remove" or name == "지울 소리")]
-            assert {f[0] for f in fields} <= set(used) | {i[0] for i in folded}, name
-            if folded:
-                self.add_fold(body, folded)
+            frame = tab(name)
+            self.settings_tabs[str(frame)] = (name, fields, self.scroll_tab(frame))
+        nb.bind("<<NotebookTabChanged>>", lambda e: self.show_settings(), add="+")
         for var in (*self.flags.values(), self.vals["blow_after_s"], self.vals["pair_stay"], self.vals["rest_s"]):
             var.trace_add("write", lambda *_: self.states_later())
         for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
@@ -1003,6 +1088,35 @@ class App(BASE):
         last = self.tabs.pop(-2); self.tabs.append(last); nb.insert("end", last[1])   # 분석·GPU 탭은 맨 뒤로
 
 
+
+    def show_settings(self):               # 설정 표는 열린 탭 것만 둠(창 요소가 많으면 창 이동이 느려짐)
+        current = self.nb.select()
+        if current == self.built:
+            return
+        if self.built:
+            for w in self.settings_tabs[self.built][2].winfo_children():
+                w.destroy()
+            self.rows.clear(); self.shown_reason.clear()
+            self.built = None
+        if current not in self.settings_tabs:
+            return
+        name, fields, body = self.settings_tabs[current]
+        self.built = current
+        if name in NOTES:
+            self.wrap_label(body, NOTES[name], INK, bg="#E3ECFB", padx=10, pady=6).pack(fill="x", padx=(0, 8))
+        info = {k: (label, help_) for k, label, _, help_ in fields}
+        info.update({k: (label, None) for k, label, _ in FLAGS})
+        used = []
+        for title, keys in SECTIONS[name]:
+            self.add_table(body, title, [(k, *info[k]) for k in keys.split()])
+            used += keys.split()
+        folded = [(k, *info[k]) for k in ("center_remove", *(f[0] for f in fields))
+                  if k in FOLDED and (k != "center_remove" or name == "지울 소리")]
+        assert {f[0] for f in fields} <= set(used) | {i[0] for i in folded}, name
+        if folded:
+            self.add_fold(body, folded)
+        body.master.yview_moveto(0)
+        self.update_states()
 
     def scroll_tab(self, frame):            # 넘치는 탭은 세로로 스크롤
         canvas = tk.Canvas(frame, bg=BG, highlightthickness=0)
@@ -2915,7 +3029,13 @@ if __name__ == "__main__":
         else:
             here = os.path.dirname(os.path.abspath(__file__))     # 예전 한글 파일·폴더 이름을 옮김
             migrate.run(here); migrate.output(os.path.join(os.path.dirname(here), "out"))
-            App().mainloop()
+            app = App()
+            root = os.path.dirname(here)
+            if app.auto_update.get() and not os.path.exists(os.path.join(root, ".git")):   # 개발 폴더는 덮어쓰지 않음
+                app.after(1500, app.check_update)
+            app.mainloop()
+            if app.restart:
+                start_again(root)
     except Exception:                  # pythonw 로 켜면 창 없이 꺼지므로 파일과 알림으로 남김
         path = new_log("error", traceback.format_exc())
         try:

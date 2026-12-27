@@ -885,6 +885,18 @@
   "{}줄, {}초 걸림": "{} lines, took {} s",
   "저장: {}.txt / .srt": "Saved: {}.txt / .srt",
   "설정: {}": "Settings: {}",
-  "말로 확인해 지움: {}": "Removed after speech check: {}"
+  "말로 확인해 지움: {}": "Removed after speech check: {}",
+  "업데이트": "Update",
+  "업데이트 확인": "Check for updates",
+  "켤 때 업데이트 확인": "Check for updates at startup",
+  "설정을 저장하지 못했습니다: {}": "Could not save the setting: {}",
+  "업데이트를 확인하지 못했습니다: {}": "Could not check for updates: {}",
+  "최신 버전입니다. (v{})": "You have the latest version. (v{})",
+  "새 버전 v{} 이 나왔습니다. (지금 v{})\n지금 업데이트할까요? 프로그램이 다시 켜집니다.": "Version v{} is available. (You have v{}.)\nUpdate now? The program will restart.",
+  "업데이트하지 못했습니다: {}": "Update failed: {}",
+  "받은 파일이 너무 큽니다.": "The downloaded file is too large.",
+  "받은 파일이 손상되었습니다.": "The downloaded file is damaged.",
+  "업데이트 파일의 구성이 올바르지 않습니다.": "The update file has an unexpected layout.",
+  "업데이트 파일의 버전이 릴리스 버전과 다릅니다.": "The update file's version does not match the release."
  }
 }
