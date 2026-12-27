@@ -1,0 +1,22 @@
+﻿내 음원으로 학습시키기 / Training on your own audio
+====================================================
+
+[한국어]
+앱의 판정이 마음에 들지 않으면 앱 안에서 학습시킵니다.
+
+준비: 편집기에서 [시작] 을 한 번 눌러 모델을 받아 둡니다. 첫 학습 때는 파이썬 패키지를 더 받습니다(인터넷 필요).
+
+- 검토 후 학습: [검토] 탭에서 판정을 고친 뒤 학습 > 검토 후 학습
+- 검토 전 학습: 대기열에서 파일을 고르고 [검토 전 학습]
+학습 창에서 문항에 답한 뒤 적용합니다. 스페이스바는 재생/정지, 1~9와 0은 답, 좌우 화살표는 이동입니다.
+되돌리려면 학습 > 마지막 학습 되돌리기.
+
+정확도가 좋아지지 않으면 "tools\Learn3_Request_Analysis.bat" 이 app\learning\analysis_request 에 분석용 zip 을 만듭니다.
+음원 조각과 파일 이름이 들어 있으니 공개 게시판(GitHub Issues 포함)에 올리지 마세요.
+
+[English]
+Train inside the app when you disagree with its verdicts.
+Run the editor once so the models are downloaded. After review: Training > after review.
+Before review: select a file and use the before-review button. Undo with Training > undo last training.
+tools\Learn3_Request_Analysis.bat creates zip files that contain audio clips and file names.
+Never post them publicly.

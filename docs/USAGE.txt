@@ -1,0 +1,50 @@
+﻿■ Manual
+
+■ Start
+Put all program files in one folder (an English-only path is recommended) and run ASMR Binaural Editor.bat.
+Python, ffmpeg and the models are downloaded into the program folder on the first run (internet required).
+
+■ Basic workflow
+1. Add files, or a folder of parts, to the queue.
+2. Choose a preset and adjust settings. Settings are saved for each file.
+3. Make a sample first, then the full result.
+4. Check the Review tab. Include or exclude rows, then press Start again to apply.
+
+Results are saved to out\audio. Records are in out\<source name>, and the analysis cache is in out\_cache.
+
+■ Presets
+| Preset | Effect |
+|---|---|
+| Natural | Default balance |
+| Original order | Keeps each ear in recording order |
+| Balanced L/R | Matches similar sounds on both ears |
+| Sleep | Softer, slower, quieter |
+| Deep sleep | Very quiet, no ear blowing |
+| Steady | Middle tempo and sharpness only |
+| Intense | Faster, sharper, brighter, louder |
+| More ear blows | Shorter gaps between blows |
+
+Tempo and style conditions are ranks within the same recording. A recording with little variation
+will sound similar across presets; volume and peak limit still differ.
+If too little audio matches, the range is widened (see "minimum share" in the settings).
+
+Built-in presets cannot be renamed or deleted. You can add, export and import your own.
+
+■ Two separate voices
+Use the left and right CV boxes to send one file to each ear. The longer side is trimmed.
+
+■ Joining files
+File > join files concatenates two or more files in name order. No speech removal is applied.
+
+■ GPU (NVIDIA only)
+Run Install_GPU.bat once. Removed ranges may differ slightly from CPU results.
+
+■ Saving
+A result gets its final name only after it passes the length check. Do not open _saving files.
+
+■ Command line
+    (run these in the app folder)
+    python build.py --source input.m4a --mode sample
+    python build.py --left left.m4a --right right.m4a --mode sample
+    python build.py --concat 1.m4a 2.m4a 3.m4a
+    python detect.py recording.m4a -o out

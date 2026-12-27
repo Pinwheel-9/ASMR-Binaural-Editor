@@ -1,0 +1,17 @@
+﻿THIRD-PARTY COMPONENTS
+These are not included in the program archive. They are downloaded when you run or install the program.
+
+- Speech recognition model SenseVoice-Small (FunAudioLLM / Alibaba Group, FunASR Model License 1.1)
+  Attribution of the source, author and model name is required. The original licence also states that
+  the model is provided for reference and learning purposes.
+  https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+  https://github.com/FunAudioLLM/SenseVoice
+- Audio classification model CED-Mini (RicherMans, Apache 2.0)  https://github.com/RicherMans/CED
+- sherpa-onnx (k2-fsa, Apache 2.0)  https://github.com/k2-fsa/sherpa-onnx
+- ffmpeg essentials build (gyan.dev, GPL v3)  https://ffmpeg.org/legal.html
+- NumPy (BSD), tkinterdnd2 (MIT), Python (PSF)
+- NVIDIA CUDA libraries, for the GPU installation only (NVIDIA licence)
+- scikit-learn, SciPy (BSD), installed only when you use training
+
+The license in LICENSE.txt covers only this project's own work. It does not change or replace the
+licenses of the components above.
