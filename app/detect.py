@@ -7,13 +7,29 @@ from pathlib import Path
 import numpy as np
 
 SR = 16000
-EXT = {'.m4a', '.mp4', '.wav', '.flac', '.mp3', '.aac', '.mkv', '.webm', '.opus', '.ogg'}
+EXT = {'.m4a', '.mp4', '.wav', '.flac', '.mp3', '.aac', '.mkv', '.webm', '.opus', '.ogg', '.ts', '.mov', '.flv', '.mka', '.wma'}
 HERE = Path(__file__).resolve().parent
 NOWIN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)   # ffmpeg 명령창이 뜨지 않게
 if (HERE / 'ffmpeg' / 'bin' / 'ffmpeg.exe').exists():   # ASMR Binaural Editor.bat 이 받아 둔 ffmpeg
     os.environ['PATH'] = str(HERE / 'ffmpeg' / 'bin') + os.pathsep + os.environ.get('PATH', '')
 PROGRESS = lambda frac, msg: None                    # build.py 가 진행률 표시에 씀
 DEVICE = 'cpu'                                       # pick_device 가 'cuda' 로 바꿈
+
+def save_json(path, data, **kw):  # 다 쓴 뒤에 바꿔 넣어, 도중에 꺼져도 깨진 파일이 남지 않게
+    tmp = path.with_name(path.name + '.tmp'); tmp.write_text(json.dumps(data, **kw), 'utf-8'); tmp.replace(path)
+
+def load_json(path, default=None):    # 없거나 깨진 분석 파일은 처음부터 다시 만듦
+    try: return json.loads(path.read_text('utf-8'))
+    except (OSError, ValueError): return default
+
+def save_npy(path, data):
+    tmp = path.with_name(path.name + '.tmp')
+    with open(tmp, 'wb') as f: np.save(f, data)
+    tmp.replace(path)
+
+def load_npy(path):
+    try: return np.load(path)
+    except (OSError, ValueError, EOFError): return None
 
 def add_cuda_dlls():              # Install_GPU.bat 이 pip 로 받은 CUDA DLL 위치를 알려 줌
     if os.name != 'nt': return
@@ -31,7 +47,8 @@ def tagger_for(model_dir, threads, device, top_k=10):
     import sherpa_onnx
     d = next(Path(model_dir).glob('sherpa-onnx-ced-*'), None)
     if d is None: return None
-    m = d / ('model.onnx' if device == 'cuda' else 'model.int8.onnx')
+    # 소리 분류는 GPU를 켜도 항상 CPU용(int8) 모델: 학습한 핥기 판정(wave_model.npz)이 이 값이 기준이라 다른 모델을 쓰면 판정이 달라짐
+    m, device = d / 'model.int8.onnx', 'cpu'
     return sherpa_onnx.AudioTagging(sherpa_onnx.AudioTaggingConfig(
         model=sherpa_onnx.AudioTaggingModelConfig(ced=str(m), num_threads=threads, provider=device),
         labels=str(d / 'class_labels_indices.csv'), top_k=top_k))
@@ -68,6 +85,8 @@ def workers(P):                   # 동시에 처리할 구간 수
     if DEVICE == 'cuda': return 4
     return max(1, min(int(P['threads']), os.cpu_count() or 1))
 
+TEMP_DIR = None                  # build.py 가 임시 저장 위치를 고르면 정함
+
 def decode(files, tmp):
     raw = Path(tmp) / 'a.f32'
     with open(raw, 'wb') as out:
@@ -76,8 +95,12 @@ def decode(files, tmp):
                             '-ac', '2', '-ar', str(SR), '-'], stdout=out, check=True, creationflags=NOWIN)
     return np.fromfile(raw, np.float32).reshape(-1, 2)   # 메모리에 올림(1시간당 약 460MB)
 
-def db(a):
-    return 10 * np.log10((np.asarray(a, np.float64) ** 2).mean(0) + 1e-12)
+def db(a, step=1 << 20):
+    if len(a) <= step:
+        return 10 * np.log10((np.asarray(a, np.float64) ** 2).mean(0) + 1e-12)
+    # 긴 조각은 나눠서 더함(통째로 float64 로 바꾸면 10분에 약 900MB)
+    total = sum((np.asarray(a[i:i+step], np.float64) ** 2).sum(0) for i in range(0, len(a), step))
+    return 10 * np.log10(total / len(a) + 1e-12)
 
 def runs(mask):
     d = np.diff(np.r_[0, mask.astype(int), 0])
@@ -103,8 +126,8 @@ def tag_speech(x, P, cache, model_dir):
     """음향 분류(CED)로 4초 창마다 [시작 초, 말/속삭임 확률, 음악/노래 확률]. 받아쓰기가 놓치는 말을 보충한다."""
     full = cache.with_name(cache.name.replace('.tag.json', '.vec.npy'))   # 창마다 전체 분류값(learned.py 가 씀)
     if cache.exists() and full.exists():
-        old = json.loads(cache.read_text('utf-8'))
-        if all(len(h) == 3 for h in old):      # 음악 확률이 없는 예전 결과는 다시 분류
+        old = load_json(cache)
+        if old is not None and load_npy(full) is not None and all(len(h) == 3 for h in old):      # 음악 확률이 없는 예전 결과는 다시 분류
             return old
     tagger = tagger_for(model_dir, 1, DEVICE, 527)
     if tagger is None:
@@ -134,32 +157,36 @@ def tag_speech(x, P, cache, model_dir):
             PROGRESS(0.02 + 0.18*i/len(times), '소리 분류 중')
             part = times[i:i+step]
             hits += [[t, round(b, 3), round(m, 3)] for t, (b, m) in zip(part, pool.map(one, part)) if b > 0 or m > 0]
-    cache.write_text(json.dumps(hits), 'utf-8')
-    np.save(full, vec.astype(np.float16))
+    save_npy(full, vec.astype(np.float16))
+    save_json(cache, hits)
     return hits
 
 RULE = 5            # 말 판정 방식이 바뀌면 올림(받아쓰기·음향 분류 결과는 다시 쓰고 판정만 새로)
 
 def up_to_date(res_path, P):
     if not res_path.exists(): return False
-    res = json.loads(res_path.read_text('utf-8'))
+    res = load_json(res_path)
+    for end in ('.asr.json', '.tag.json'):        # 같이 쓰는 파일이 깨졌으면 다시 분석
+        other = res_path.with_name(res_path.name.replace('.segments.json', end))
+        if res is None or (other.exists() and load_json(other) is None): return False
     return res.get('rule') == RULE and res['params'].get('speech_rule', 'sound') == P.get('speech_rule', 'sound')
 
 def process(name, files, P, rec, out, limit, t0):
     res_path = out / f'{name}.segments.json'
     if up_to_date(res_path, P):
         return True
-    with tempfile.TemporaryDirectory() as tmp:
+    # 임시 파일은 분석 폴더에 둠: 중지해서 남으면 다음 실행 때 지움
+    with tempfile.TemporaryDirectory(dir=TEMP_DIR or out, prefix='_work_tmp_') as tmp:
         x = decode(files, tmp)
         n = len(x); dur = n / SR; N = n // SR
-        lv = np.array([db(x[t*SR:(t+1)*SR]) for t in range(N)])
+        lv = np.array([db(x[t*SR:(t+1)*SR]) for t in range(N)]).reshape(-1, 2)   # 1초 미만이면 0행
         active = lv.max(1) > P['silence_db']
         center = active & (np.abs(lv[:, 0] - lv[:, 1]) < P['center_db'])
         for a, b in runs(center):          # 좌우 전환 순간은 중앙으로 치지 않음
             if b - a < P['center_min_s']:
                 center[a:b] = False
         cache = out / f'{name}.asr.json'
-        asr = json.loads(cache.read_text('utf-8')) if cache.exists() else {}
+        asr = load_json(cache, {})
         W, S = P['asr_window_s'], P['asr_step_s']
         tagged = tag_speech(x, P, out / f'{name}.tag.json', HERE / 'models')
         heard = None                        # 말 흔적이 있는 1초들. 없는 곳의 받아쓰기는 판정에 쓰이지 않음
@@ -211,15 +238,15 @@ def process(name, files, P, rec, out, limit, t0):
                 for i in range(0, len(todo), step):
                     PROGRESS(0.2 + 0.8*(no + todo[i]/dur)/len(passes), '받아쓰는 중')
                     if limit and time.time() - t0 > limit:
-                        cache.write_text(json.dumps(asr, ensure_ascii=False), 'utf-8')
+                        save_json(cache, asr, ensure_ascii=False)
                         print(f'{name}: {todo[i]:.0f}/{dur:.0f}초까지. 같은 명령을 다시 실행하면 이어집니다.')
                         return False
                     part = todo[i:i+step]
                     for t, r in zip(part, pool.map(one, part)):
                         asr[f'{t:.1f}'] = r
                     if i // step % 10 == 9:                   # 중단해도 이어서 할 수 있게 중간 저장
-                        cache.write_text(json.dumps(asr, ensure_ascii=False), 'utf-8')
-        cache.write_text(json.dumps(asr, ensure_ascii=False), 'utf-8')
+                        save_json(cache, asr, ensure_ascii=False)
+        save_json(cache, asr, ensure_ascii=False)
 
         g = 10                              # 0.1초 격자
         G = int(dur * g) + 1
@@ -346,7 +373,7 @@ def process(name, files, P, rec, out, limit, t0):
             prev = r['end']
     res = {'files': [f.name for f in files], 'duration': round(dur, 2), 'params': P, 'rule': RULE, 'check': check,
            'remove': remove, 'hold': hold, 'center': mid, 'keep': keep}
-    res_path.write_text(json.dumps(res, ensure_ascii=False, indent=1), 'utf-8')
+    save_json(res_path, res, ensure_ascii=False, indent=1)
     with open(out / f'{name}.segments.csv', 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.writer(f); w.writerow(['tier', 'start_s', 'end_s', 'reason', 'text'])
         for r in remove:

@@ -125,7 +125,7 @@ def merge_ears(x, left, right):
             items.append(dict(a=a, b=b, text=text, c=c, lv=lv, own=float(lv[c]), diff=float(lv[0] - lv[1]), both=False))
     kept = []
     for it in sorted(items, key=lambda i: -i['own']):       # 크게 들리는 쪽을 먼저
-        clash = False
+        clash, others = False, []
         for k in kept:
             over = min(it['b'], k['b']) - max(it['a'], k['a'])
             if k['c'] == it['c'] or over <= 0.3 * min(it['b'] - it['a'], k['b'] - k['a']):
@@ -134,8 +134,10 @@ def merge_ears(x, left, right):
             if similar(it['text'], k['text']) >= 0.5 or it['lv'][1 - it['c']] - it['own'] >= 12:
                 clash = True
                 break
-            it['both'] = k['both'] = True                   # 좌우에서 서로 다른 말
+            others.append(k)
         if not clash:
+            for k in others:                                # 남기는 줄만 '좌우에서 서로 다른 말'로 표시
+                it['both'] = k['both'] = True
             kept.append(it)
     for it in kept:
         if it['both']:
@@ -152,9 +154,17 @@ def stamp(t, srt=False):
     return (f'{h}:' if h else '') + f'{m:02}:{s:02}.{ms // 100}'
 
 
+def out_base(path):
+    """결과 파일 이름. 옆에 이름이 같고 확장자만 다른 음원이 있으면 서로 덮어쓰지 않게 확장자를 붙임"""
+    twin = any(p.name.lower() != path.name.lower() and p.stem.lower() == path.stem.lower() and p.suffix.lower() in detect.EXT
+               for p in path.parent.iterdir())
+    return path.with_name(path.stem + (f'_{path.suffix[1:].lower()}' if twin else '') + '_transcript')
+
+
 def save(path, lines):
-    base = path.with_name(path.stem + '_transcript')
-    txt = [f"[{stamp(i['a'])}] {i['side']}\t{i['text']}" for i in lines] or ['(받아쓸 말을 찾지 못했습니다.)']
+    base = out_base(path)
+    lines = [dict(i, side=i18n.tr(i['side'])) for i in lines]       # 좌우 표시는 화면 언어로(받아쓴 말은 그대로)
+    txt = [f"[{stamp(i['a'])}] {i['side']}\t{i['text']}" for i in lines] or [i18n.tr('(받아쓸 말을 찾지 못했습니다.)')]
     base.with_name(base.name + '.txt').write_text('\n'.join(txt) + '\n', 'utf-8-sig')
     srt = [f"{n}\n{stamp(i['a'], True)} --> {stamp(i['b'], True)}\n[{i['side']}] {i['text']}\n" for n, i in enumerate(lines, 1)]
     base.with_name(base.name + '.srt').write_text('\n'.join(srt), 'utf-8-sig')
@@ -196,8 +206,8 @@ def pick_files():
     import tkinter as tk
     from tkinter import filedialog
     root = tk.Tk(); root.withdraw()
-    files = filedialog.askopenfilenames(title='받아쓸 음성·영상 파일', filetypes=[
-        ('음성·영상', ' '.join('*' + e for e in sorted(detect.EXT))), ('모든 파일', '*.*')])
+    files = filedialog.askopenfilenames(title=i18n.tr('받아쓸 음성·영상 파일'), filetypes=[
+        (i18n.tr('음성·영상'), ' '.join('*' + e for e in sorted(detect.EXT))), (i18n.tr('모든 파일'), '*.*')])
     root.destroy()
     return list(files)
 
@@ -205,6 +215,7 @@ def pick_files():
 def main():
     sys.stdout.reconfigure(errors='replace')
     if not os.environ.get("ASMR_GUI"): i18n.english_console()
+    i18n.load()                    # 결과 파일과 파일 고르는 창에 쓸 화면 언어
     files = [Path(f) for f in (sys.argv[1:] or pick_files())]
     if not files:
         return print('고른 파일이 없습니다.')

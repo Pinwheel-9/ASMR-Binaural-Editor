@@ -1,6 +1,7 @@
 import array, csv, hashlib, json, math, os, platform, re, shutil, subprocess, sys, tempfile, threading, time, traceback, wave
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
+import space
 import dpi, ear_ranges, i18n, learn_ui, migrate, review, updater
 from dpi import dp
 
@@ -10,7 +11,7 @@ try:
 except ImportError:
     DND_FILES, BASE = None, tk.Tk
 
-VERSION = "1.0.1"                      # 창 제목과 로그에 표시. 새로 배포할 때 올림
+VERSION = "1.0.2"                      # 창 제목과 로그에 표시. 새로 배포할 때 올림
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
 
 
@@ -31,7 +32,7 @@ def new_log(prefix, text):             # logs 폴더에 새 파일(최근 30개�
 
 BG, BLUE, ORANGE, INK = "#F3F5F8", "#2563C9", "#D9730D", "#1F2933"
 FILTERS = ["전체", "포함", "미포함", "확인할 곳", *review.NAMES]
-MEDIA = [("음성·영상 파일", "*.mp4 *.m4a *.wav *.flac *.mp3 *.mkv *.webm *.aac *.ogg *.opus"), ("모든 파일", "*.*")]
+MEDIA = [("음성·영상 파일", "*.mp4 *.m4a *.wav *.flac *.mp3 *.mkv *.webm *.aac *.ogg *.opus *.ts *.mov *.flv *.mka *.wma"), ("모든 파일", "*.*")]
 
 # (설정 이름, 화면 이름, 기본값, 설명)
 TOP = [("sample_s", "미리듣기 길이(초)", 240, ""), ("out_gain_db", "결과 음량(dB)", 0, "")]      # 탭 밖(시작 단추 줄, 결과 음량 줄)에 둠
@@ -250,6 +251,10 @@ FLAGS = [("blow_on", "미미후(귀에 바람 불기) 넣기", True),
          ("keep_quiet", "조용한 부분 그대로 틀기", False),
          ("use_gpu", "GPU로 분석하기 (NVIDIA만)", True)]
 # (설정 이름, 화면 이름, {화면에 보이는 값: build.py 에 넘기는 값})
+CONCAT_HELP = ("빠른 이어 붙이기: 다시 압축하지 않고 그대로 붙입니다. 훨씬 빠르고 음질이 그대로지만, 앞뒤 무음 자르기와 이음새 페이드는 하지 않고 "
+               "저장 형식도 원본을 따릅니다(영상은 소리만). 파일의 확장자·코덱·샘플레이트·채널이 서로 같아야 합니다.\n\n"
+               "일반 이어 붙이기: 무음 자르기와 페이드를 적용해 고른 저장 형식으로 다시 압축합니다. 형식이 서로 달라도 됩니다.")
+CONCAT_MIXED = "빠른 이어 붙이기는 확장자가 같은 파일끼리만 됩니다. 고른 파일은 확장자가 서로 달라 일반 방식으로만 붙일 수 있습니다."
 CHOICES = [("format", "저장 형식", {"ogg": "ogg", "m4a": "m4a", "mp3": "mp3", "aac": "aac", "opus": "opus", "wav": "wav", "flac": "flac"}),
            ("kbps", "비트레이트 (ogg·m4a)", {"원본과 같게": "source", "320kbps": "320", "256kbps": "256", "192kbps": "192"})]
 SEG_KEYS = [("keep_segments", "반드시 남길 구간"), ("remove_segments", "원본에서 지울 구간"),
@@ -688,7 +693,7 @@ class App(BASE):
         self.in_background(lambda: updater.check(VERSION), done)
 
     def busy(self):                        # 작업 중이거나 다른 창이 떠 있으면 방해하지 않음
-        return self.proc is not None or self.grab_current() is not None
+        return self.proc is not None or bool(self.tk.call("grab", "current"))     # grab_current() 는 드롭다운이 열린 동안 예외
 
     def offer_update(self, info):
         if self.busy():
@@ -740,13 +745,14 @@ class App(BASE):
         for title, items in (("파일", (("나뉘어진 파일 추가", self.pick_parts), ("파일 이어 붙이기", self.run_concat), ("저장 폴더 열기", self.open_out),
                                       ("음성 폴더 열기", self.open_audio), ("로그 폴더 열기", self.open_logs))),
                              ("설정", (("설정 저장", self.save_clicked), ("설정 불러오기", self.open_preset),
-                                      ("다른 이름으로 저장", self.save_as), ("기본값으로", self.reset))),
+                                      ("다른 이름으로 저장", self.save_as), ("기본값으로", self.reset),
+                                      ("램·저장 공간", self.storage_dialog))),
                              ("학습", (("검토 전 학습", lambda: learn_ui.before_review(self)),
                                       ("검토 후 학습", lambda: learn_ui.after_review(self)),
                                       ("마지막 학습 되돌리기", lambda: learn_ui.undo(self)))),
                              ("도움말", (("업데이트 확인", lambda: self.check_update(manual=True)),
                                        ("사용 안내", lambda: self.open_doc("README.txt")),
-                                       ("라이선스 안내", lambda: self.open_doc("THIRD_PARTY_NOTICES.txt"))))):
+                                       ("라이선스 안내", lambda: self.open_doc(os.path.join("docs", "THIRD_PARTY_NOTICES.txt")))))):
             sub = tk.Menu(menu, tearoff=False); menu.add_cascade(label=title, menu=sub)
             for t, cmd in items:
                 sub.add_command(label=t, command=cmd)
@@ -1093,6 +1099,28 @@ class App(BASE):
         current = self.nb.select()
         if current == self.built:
             return
+        release = self.hold_paint()
+        try:
+            self.build_settings(current)
+        finally:
+            release()
+
+    def hold_paint(self):                  # 윈도우: 줄이 하나씩 생기는 것이 보이지 않게 그리기를 잠깐 멈춤
+        if not sys.platform.startswith("win") or not self.page.winfo_ismapped():
+            return lambda: None
+        import ctypes
+        user32, hwnd = ctypes.windll.user32, self.page.winfo_id()
+        user32.SendMessageW(hwnd, 0x000B, 0, 0)                    # WM_SETREDRAW 끔
+
+        def release():
+            try:
+                self.update_idletasks()                             # 멈춘 동안 배치를 끝냄
+            finally:
+                user32.SendMessageW(hwnd, 0x000B, 1, 0)
+                user32.RedrawWindow(hwnd, None, None, 0x0001 | 0x0004 | 0x0080 | 0x0400)   # 안쪽까지 한 번에 다시 그림
+        return release
+
+    def build_settings(self, current):
         if self.built:
             for w in self.settings_tabs[self.built][2].winfo_children():
                 w.destroy()
@@ -2376,7 +2404,7 @@ class App(BASE):
         job = self.job(self.view)
         changed = bool(job) and (job["state"] == "다시" or (job["id"] == self.running and self.dirty))
         if changed:
-            text += "     ● [시작]을 눌러야 반영"
+            text = i18n.tr(text) + i18n.tr("     ● [시작]을 눌러야 반영")     # 따로 옮겨야 앞 문장의 틀에 섞이지 않음
         self.review_info.set(text if self.items or changed else "")
         self.review_info_label.configure(foreground=ORANGE if changed else "#66707E")
 
@@ -2613,7 +2641,8 @@ class App(BASE):
             if key == "ear_segments":
                 continue
             for s in data.get(key, []):
-                if not re.fullmatch(r"(\d+:){0,2}\d+(\.\d+)?\s*-\s*(\d+:){0,2}\d+(\.\d+)?", s):
+                if (not re.fullmatch(r"(\d+:){0,2}\d+(\.\d+)?\s*-\s*(\d+:){0,2}\d+(\.\d+)?", s)
+                        or review.parse([s])[0][0] > review.parse([s])[0][1]):     # 끝이 시작보다 앞선 것도 막음
                     raise ValueError(f"지울 구간 형식을 확인해 주세요: {s}")
 
     def save(self, path=None):
@@ -2683,7 +2712,69 @@ class App(BASE):
     # ---- 실행
     def base_cmd(self, params=None, out=None):
         return [re.sub(r"pythonw(\.exe)?$", r"python\1", sys.executable, flags=re.I), "-u", os.path.join(self.base, "build.py"),
-                "--params", params or self.params.get(), "--out", out or self.out.get() or os.path.join(os.path.dirname(self.base), "out")]
+                "--params", params or self.params.get(), "--out", out or self.out.get() or os.path.join(os.path.dirname(self.base), "out"),
+                *space.args(self.base)]
+
+    # ---- 램·저장 공간
+    def check_space(self, jobs, out, fmt):     # 안내 줄. 모자라서 취소하면 None
+        self.config(cursor="watch"); self.update_idletasks()
+        try:
+            lines, short = space.estimate(jobs, out, fmt, space.load(self.base))
+        finally:
+            self.config(cursor="")
+        if short:
+            text = "\n".join(map(i18n.tr, lines)) + "\n\n" + i18n.tr("그래도 진행할까요?")
+            if not i18n._ask(i18n.tr("램·저장 공간 부족"), text, [(i18n.tr("진행"), True), (i18n.tr("취소"), False)],
+                             False, parent=self, icon="warning"):
+                return None
+        return lines
+
+    def storage_dialog(self):
+        now = space.load(self.base)
+        win = tk.Toplevel(self)
+        win.title("램·저장 공간"); win.resizable(False, False); win.transient(self); win.configure(bg=BG)
+        body = ttk.Frame(win, padding=16); body.pack(fill="both", expand=True)
+        work = tk.StringVar(value=now["work"])
+        ttk.Label(body, text="긴 음성 데이터를 두는 곳", font=self.f_sec).pack(anchor="w")
+        ttk.Radiobutton(body, text="하드·SSD (램을 적게 씀, 기본)", value="disk", variable=work).pack(anchor="w", pady=(6, 0))
+        ttk.Radiobutton(body, text="램 (임시 파일은 적지만 램을 많이 씀)", value="ram", variable=work).pack(anchor="w", pady=(2, 0))
+        ttk.Label(body, text="임시 파일 저장 위치", font=self.f_sec).pack(anchor="w", pady=(14, 4))
+        row = ttk.Frame(body); row.pack(fill="x")
+        paths, box = [], ttk.Combobox(row, state="readonly", width=48)
+
+        def label(path):
+            if not path:
+                return i18n.tr("저장할 폴더 안 (기본)")
+            have = space.free_disk(path)
+            return path if have is None else path + "  " + i18n.tr(f"(남은 공간 {have / space.GB:.0f}GB)")
+
+        def show(selected):
+            paths[:] = dict.fromkeys(["", *space.drives(), selected])
+            box.configure(values=[label(p) for p in paths]); box.current(paths.index(selected))
+
+        def pick():
+            p = filedialog.askdirectory(parent=win, initialdir=now["temp"] or self.base, title="임시 파일 저장 위치")
+            if p:
+                show(os.path.abspath(p))
+        show(now["temp"])
+        box.pack(side="left", fill="x", expand=True)
+        ttk.Button(row, text="폴더 고르기", command=pick).pack(side="left", padx=(6, 0))
+        ttk.Label(body, justify="left", wraplength=dp(520), foreground=SUB, text=
+                  "원본을 푼 임시 파일은 어느 쪽을 골라도 이 위치에 만듭니다. 고른 위치에는 ASMR_temp 폴더가 생깁니다. "
+                  "분석 결과와 완성 파일의 위치는 바뀌지 않습니다.").pack(anchor="w", pady=(10, 0))
+
+        def done():
+            try:
+                space.save(self.base, dict(work=work.get(), temp=paths[box.current()]))
+            except OSError as e:
+                return messagebox.showerror("오류", f"설정을 저장하지 못했습니다: {e}", parent=win)
+            win.destroy()
+        bar = ttk.Frame(body); bar.pack(fill="x", pady=(14, 0))
+        ttk.Button(bar, text="취소", command=win.destroy).pack(side="right")
+        ttk.Button(bar, text="확인", command=done).pack(side="right", padx=(0, 8))
+        win.bind("<Escape>", lambda e: win.destroy())
+        win.wait_visibility(); win.grab_set()
+        return win
 
     def run_build(self, only=None):
         if self.proc is not None:
@@ -2707,12 +2798,17 @@ class App(BASE):
         # 음원마다의 설정·구간 말고는 시작할 때의 값을 모든 항목에 씀
         self.run_opts = dict(data=dict(self.loaded), extra=extra + self.format_args(),
                              out=os.path.abspath(self.out.get() or os.path.join(os.path.dirname(self.base), "out")))
+        notes = self.check_space([j["paths"] for j in map(self.job, todo) if j], self.run_opts["out"],
+                                 CHOICES[0][2][self.choices["format"].get()])
+        if notes is None:
+            return
         self.pending, self.stopped, self.count, self.ok_n, self.fail_n = todo, False, 0, 0, 0
         self.lengths = []
         self.silence(); self.nb.select(self.log_tab)
         if not only:                        # 학습 직후의 반영이면 학습 결과를 지우지 않음
             self.log.delete("1.0", "end")
         self.start_log()
+        self.append("".join(n + "\n" for n in notes))
         self.next_job()
 
     def job_params(self, job):
@@ -2788,21 +2884,55 @@ class App(BASE):
                                             title="이어 붙일 파일을 모두 고르세요 (이름 순서로 붙임)")
         if not files:
             return
-        self.concat(files)
+        if len(files) < 2 or self.proc is not None:
+            return self.concat(files)                # 안내는 concat 이 띄움
+        exts = sorted({os.path.splitext(f)[1].lower() for f in files})
+        if len(exts) == 1:
+            how = self.ask_concat(CONCAT_HELP, [("빠른 이어 붙이기", "fast"), ("일반 이어 붙이기", "normal")])
+        else:
+            text = i18n.tr(CONCAT_MIXED) + "\n\n" + i18n.tr("고른 파일의 확장자") + ": " + ", ".join(exts)
+            how = self.ask_concat(text, [("일반 이어 붙이기", "normal")])
+        if how:
+            self.concat(files, fast=how == "fast")
 
-    def concat(self, files):
-        self.on_done = None
+    def ask_concat(self, message, buttons):
+        buttons = [(i18n.tr(t), v) for t, v in buttons] + [(i18n.tr("취소"), None)]
+        return i18n._ask(i18n.tr("파일 이어 붙이기"), i18n.tr(message), buttons, buttons[0][1], parent=self, icon="question")
+
+    def fast_concat_failed(self, files):
+        if self.ask_concat(i18n.tr(self.fast_why) + "\n\n" + i18n.tr("일반 방식으로 붙일까요?"), [("일반 이어 붙이기", "normal")]):
+            self.concat(files)
+
+    def concat(self, files, fast=False):
+        self.on_done, self.fast_why = None, None
         if self.proc is not None:
             return messagebox.showwarning("알림", "지금 만드는 중입니다. 끝난 뒤에 해 주세요.")
         if len(files) < 2:
             return messagebox.showwarning("알림", "파일을 2개 이상 골라 주세요.")
         if not self.save():
             return
+        if not self.check_concat_space(files, fast):
+            return
         cmd = self.base_cmd() + ["--concat", *sorted(files, key=natural)]
         self.label, self.stopped = "이어 붙이기", False
         self.silence(); self.nb.select(self.log_tab); self.log.delete("1.0", "end")
         self.start_log()
+        if fast:
+            cmd.append("--fast")
+            self.on_done = lambda ok: self.fast_concat_failed(files) if not ok and self.fast_why else None
         self.launch(cmd + self.format_args())
+
+    def check_concat_space(self, files, fast):     # 조금씩 읽어 붙이므로 램은 거의 안 쓰고 결과 공간만 봄
+        out = os.path.abspath(self.out.get() or os.path.join(os.path.dirname(self.base), "out"))
+        need = (sum(os.path.getsize(f) for f in files if os.path.exists(f)) if fast else
+                space.output_bytes(space.seconds(files), CHOICES[0][2][self.choices["format"].get()]))
+        have = space.free_disk(out)
+        if have is None or need + 0.2 * space.GB <= have:
+            return True
+        lines = [f"예상 저장 공간: 약 {need / space.GB:.1f}GB ({space.drive(out)} 남은 공간 {have / space.GB:.1f}GB)",
+                 "저장 공간이 모자랄 수 있습니다.", "그래도 진행할까요?"]
+        return i18n._ask(i18n.tr("램·저장 공간 부족"), "\n".join(map(i18n.tr, lines)),
+                         [(i18n.tr("진행"), True), (i18n.tr("취소"), False)], False, parent=self, icon="warning")
 
     def format_args(self):
         return [v for k, _, o in CHOICES for v in (f"--{k}", o[self.choices[k].get()])]
@@ -2854,6 +2984,8 @@ class App(BASE):
             return
         if self.running and text.startswith("완료: "):      # build.py 가 마지막에 알리는 결과 길이
             self.result_len = text[4:].strip()
+        if text.startswith("빠른 이어 붙이기 불가: "):
+            self.fast_why = text.strip()
         lines = text.splitlines(True)
         if self.log_path:                  # 로그 파일은 어떤 화면 언어든 영어
             try:
@@ -2998,7 +3130,7 @@ class App(BASE):
         self.open_path(LOG_DIR)
 
     def open_doc(self, name):
-        path = os.path.join(self.base, name)
+        path = os.path.join(os.path.dirname(self.base), name)     # 안내 문서는 app 의 바깥에 있음
         if os.path.exists(path):
             self.open_path(path)
         else:

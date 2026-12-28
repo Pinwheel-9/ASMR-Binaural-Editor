@@ -17,8 +17,8 @@
 - 처음 실행할 때 인터넷 연결 (파이썬, ffmpeg, 모델을 프로그램 폴더에 자동으로 받습니다)
 
 ■ 입력과 출력 형식
-- 입력(음성): m4a, mp3, aac, ogg, opus, wav, flac
-- 입력(영상, 소리만 사용): mp4, mkv, webm
+- 입력(음성): m4a, mp3, aac, ogg, opus, wav, flac, mka, wma
+- 입력(영상, 소리만 사용): mp4, mkv, webm, ts, mov, flv
 - 출력(음성): ogg(기본), m4a, mp3, aac, opus, wav, flac
 
 ■ 자동으로 받는 것 (이미 있으면 그것을 쓰고, 없는 것만 받습니다)
@@ -64,7 +64,10 @@
   저작권 침해가 될 수 있습니다.
 - 자동 판정은 틀릴 수 있습니다. 잠들 때 듣기 전에 [검토] 탭과 결과를 확인하고, 작은 음량으로 시작하세요.
 - 원본 파일은 따로 보관하세요. 작업 중에는 원본을 옮기지 마세요.
-- 긴 음원은 메모리를 많이 씁니다. 원본 1시간당 약 4.5GB 메모리, 임시 디스크 약 1.4GB (추정).
+- 긴 음원은 저장 공간이나 램을 많이 씁니다. 압축 파일(m4a 등)도 풀어서 쓰므로 길이에 따라 정해집니다(추정).
+  하드 방식(기본): 1시간당 임시 파일 약 5GB, 램은 1시간 약 1.5GB
+  램 방식: 1시간당 램 약 3.5GB(+기본 1GB), 임시 파일 약 1.4GB
+  [설정] > [램·저장 공간] 에서 방식과 임시 파일 위치를 고릅니다.
 - app\logs 폴더의 기록에는 내 PC의 폴더 경로와 파일 이름이 들어 있습니다. 보내기 전에 확인하세요.
 - 보증 없이 제공되며, 사용으로 생긴 문제의 책임은 사용자에게 있습니다.
 
@@ -86,8 +89,8 @@ noncommercial purposes. Commercial use is not permitted. See LICENSE.txt.
 Requirements: Windows 10 (1803) or later, 64-bit. Internet connection on first run.
 
 Formats
-- Audio input: m4a, mp3, aac, ogg, opus, wav, flac
-- Video input (only the audio is used): mp4, mkv, webm
+- Audio input: m4a, mp3, aac, ogg, opus, wav, flac, mka, wma
+- Video input (only the audio is used): mp4, mkv, webm, ts, mov, flv
 - Audio output: ogg (default), m4a, mp3, aac, opus, wav, flac
 
 Downloads (anything you already have is used; only missing items are downloaded)
@@ -111,6 +114,9 @@ Check the [Review] tab and render again. Results are saved in the "audio" folder
 Manual: docs\USAGE.txt
 
 Cautions: use only audio you have the rights to, and do not redistribute edited versions of works you
-bought. Automatic judgement can be wrong, so check the result before listening at night. About 4.5 GB
-of memory per hour of source audio (estimate). Log files contain folder paths and file names.
+bought. Automatic judgement can be wrong, so check the result before listening at night.
+Long audio needs a lot of disk space or RAM (estimates, based on duration, not file size).
+HDD/SSD mode (default): about 5 GB of temporary files per hour, about 1.5 GB of RAM for one hour.
+RAM mode: about 1 GB plus 3.5 GB of RAM per hour, about 1.4 GB of temporary files per hour.
+Choose in Settings > RAM and storage. Log files contain folder paths and file names.
 Provided without warranty.

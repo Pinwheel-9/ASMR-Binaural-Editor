@@ -8,7 +8,7 @@ MAX_BYTES = 50 * 1024 * 1024             # update.zip 은 1MB 안팎
 # 사용자가 바꾸는 파일. zip 에 실수로 들어 있어도 덮어쓰지 않음
 KEEP = {"app/params.json", "app/presets.json", "app/queue.json", "app/answers.csv", "app/wave_model.npz",
         "app/ear_model.npz", "app/language_setting.txt", "app/ffmpeg_path.txt", "app/update_off.txt",
-        "app/training/names.json"}
+        "app/training/names.json", "app/storage.json"}
 KEEP_DIRS = ("app/training/data/", "app/python/", "app/ffmpeg/", "app/models/", "app/logs/", "app/learning/", "out/")
 
 

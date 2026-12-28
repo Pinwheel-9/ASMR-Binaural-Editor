@@ -11,6 +11,7 @@ from sklearn.ensemble import ExtraTreesClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from common import *
+warnings.filterwarnings('ignore', message='Unknown solver options')   # 예전 scikit-learn + 새 SciPy 의 알림
 
 BASELINE_ROWS = 240        # 처음부터 들어 있는 정답 행 수
 
@@ -132,7 +133,7 @@ def main():
         value=val.astype(np.float32), mean=sc.mean_.astype(np.float32), scale=sc.scale_.astype(np.float32),
         coef=lin.coef_.astype(np.float32), bias=lin.intercept_.astype(np.float32), **extra)
     progress(total, total, t0)
-    print('저장', out)
+    print('저장:', out)
 
 if __name__ == '__main__':
     main()

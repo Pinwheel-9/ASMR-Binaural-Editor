@@ -8,7 +8,11 @@ MOVES = [('정답지.csv', 'answers.csv'), ('작업기록/data', 'training/data'
 OUT_MOVES = [('음성', 'audio'), ('_분석캐시', '_cache'), ('_듣기', '_preview'), ('_대기열', '_queue')]
 
 
-def _move(old, new, failed):
+# 프로그램만 만드는 이름. 이 중 하나가 있어야 예전 결과 폴더로 봄('음성'은 사용자가 직접 만든 폴더일 수 있음)
+OUT_MARKS = ('_분석캐시', '_듣기', '_대기열')
+
+
+def _move(old, new, failed, keep=False):
     if os.path.isdir(old):
         if not os.path.exists(new):
             os.makedirs(os.path.dirname(new), exist_ok=True)
@@ -19,11 +23,13 @@ def _move(old, new, failed):
                 pass
         os.makedirs(new, exist_ok=True)
         for name in os.listdir(old):
-            _move(os.path.join(old, name), os.path.join(new, name), failed)
+            _move(os.path.join(old, name), os.path.join(new, name), failed, keep)
         try:
             os.rmdir(old)
         except OSError:                # 빈 폴더가 남아도 지장 없음
             pass
+    elif keep and os.path.exists(new):      # 같은 이름이 이미 있으면 덮어쓰지 않고 옛 자리에 둠
+        return
     else:
         try:
             os.makedirs(os.path.dirname(new), exist_ok=True)
@@ -32,19 +38,22 @@ def _move(old, new, failed):
             failed.append(e)
 
 
-def run(base, moves=MOVES):
+def run(base, moves=MOVES, keep=False):
     for old, new in moves:
         old, new = os.path.join(base, old), os.path.join(base, new)
         if os.path.exists(old):
             failed = []
             try:
-                _move(old, new, failed)
+                _move(old, new, failed, keep)
             except OSError as e:
                 failed.append(e)
             if failed:                 # 다른 프로그램이 쓰는 중이면 다음에 켤 때 다시
                 print(f'{len(failed)} file(s) still in use, will retry next time: {old} ({failed[0]})')
+                if keep:               # 표시 폴더를 남겨 둬야 다음에 다시 시도함
+                    return
 
 
 def output(folder):
     """결과 폴더 (설정에서 다른 곳을 고른 경우 포함)"""
-    run(folder, OUT_MOVES)
+    if any(os.path.isdir(os.path.join(folder, n)) for n in OUT_MARKS):
+        run(folder, OUT_MOVES, keep=True)

@@ -5,6 +5,7 @@
 import re, sys, zipfile, zlib
 from pathlib import Path
 from common import *
+from clips import have_clips
 
 SKIP_DIRS = {'_work', '__pycache__', 'backup', 'training_audio'}
 TYPES = {'.py', '.json', '.npz', '.csv', '.md', '.txt', '.bat', '.html', '.sh', '.ico'}
@@ -52,6 +53,12 @@ def sound_parts(out, prefix, clips):
     if f: f.close()
     print('소리 묶음', part, '개')
 
+def clip_of(have, row):
+    """정답 행의 소리 조각. 1.0.2 앞 버전의 앱 검토는 시작 시각의 소수점까지 이름에 넣었으므로 1초 안에서 찾음"""
+    want = max(0, sec(row['시작']) - .5)
+    near = [(s - want, p) for s, p in have.get(row['파일'], []) if -.001 <= s - want < .999]
+    return min(near)[1] if near else None
+
 def main(out, clips=False, request=False):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     ver = re.search(r'^VERSION = "([\d.]+)"', (PROG / 'gui.py').read_text(encoding='utf-8'), re.M)[1]
@@ -61,8 +68,9 @@ def main(out, clips=False, request=False):
     folder = BASE / 'training_audio'
     if clips: sound_parts(out, f'asmr_training_audio_v{ver}', sorted(folder.glob('*@*.m4a')))
     if request:                                     # 특징(wavefeat.py)을 바꾸려면 틀린 것만이 아니라 모든 정답 구간의 소리가 필요
-        found = [folder / f"{r['파일']}@{int(round(max(0, sec(r['시작']) - .5)*1000))}.m4a" for r in answers() if not r['파일'].startswith('기본')]   # '기본' = 배포본에 든 학습 자료(소리 없음)
-        have = [p for p in found if p.exists()]
+        clips_now = have_clips(folder)
+        found = [clip_of(clips_now, r) for r in answers() if not r['파일'].startswith('기본')]   # '기본' = 배포본에 든 학습 자료(소리 없음)
+        have = [p for p in found if p]
         sound_parts(out, f'asmr_분석요청_소리_v{ver}', have)
         print(f'정답 구간 {len(found)}개 중 {len(have)}개의 소리를 담음')
         if len(have) < len(found): print(f'(소리가 없는 {len(found) - len(have)}개: 예전에 받은 asmr_training_audio zip 을 같이 올리거나, training 폴더에 한 번 풀어 두세요)')

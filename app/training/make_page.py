@@ -87,7 +87,7 @@ def main():
         if c not in chosen and not any(d[1] == c[1] and abs(d[2] - c[2]) < 12 for d in chosen): chosen.append(c)
     if not chosen: print('새로 물을 구간이 없습니다.'); return
     random.Random(1).shuffle(chosen)
-    print('후보', {g: sum(c[0] == g for c in cand) for g in GROUPS}, '고름', {g: sum(c[0] == g for c in chosen) for g in GROUPS})
+    for g in GROUPS: print(f'후보 {g}: {sum(c[0] == g for c in cand)}개, 고름 {sum(c[0] == g for c in chosen)}개')     # 묶음 이름까지 번역되게 한 줄씩
     D = []                                                   # 예전 문항도 남겨 둠(늦게 온 답도 받을 수 있게)
     items = json.loads((DATA / 'items.json').read_text(encoding='utf-8'))
     feats = dict(np.load(DATA / 'items_feat.npz')); first = len(items)

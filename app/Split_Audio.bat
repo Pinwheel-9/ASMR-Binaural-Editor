@@ -5,6 +5,7 @@ setlocal DisableDelayedExpansion
 rem 조각 길이(초). 256kbps 기준 840초 = 약 27MB
 set "SEC=840"
 
+if exist "%~dp0ffmpeg_path.txt" for /f "usebackq delims=" %%F in ("%~dp0ffmpeg_path.txt") do if exist "%%F\ffmpeg.exe" set "PATH=%%F;%PATH%"
 where ffmpeg >nul 2>nul && goto :start
 if exist "%~dp0ffmpeg\bin\ffmpeg.exe" set "PATH=%~dp0ffmpeg\bin;%PATH%"
 if exist "C:\ffmpeg\bin\ffmpeg.exe" set "PATH=C:\ffmpeg\bin;%PATH%"

@@ -3,7 +3,7 @@ import json, os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
-import wavefeat
+import detect, wavefeat
 
 def spans(vec_file, name, thr):
     """vec_file: detect 가 저장한 2초 간격 4초 창의 소리 분류값(N x 527). name: 'blow'(미미후) 또는 'hand'(손만).
@@ -82,7 +82,7 @@ def keep_curve(x, vec_file, sr=48000, progress=None):
     n = min(len(V), len(x) // (2*sr) - 1)
     if n < 1: return None
     cache = vec_file.with_name(vec_file.name.replace('.vec.npy', '.wave.npy'))
-    F = np.load(cache) if cache.exists() else None
+    F = detect.load_npy(cache) if cache.exists() else None
     if F is None or len(F) < n:
         total = max(n, len(x) // (2*sr) - 1)                # 귀 판정(ear.py)이 쓰는 창 수
         F = np.full((total, wavefeat.SIZE), np.nan, np.float32)
@@ -99,9 +99,9 @@ def keep_curve(x, vec_file, sr=48000, progress=None):
                     if D is None: D = np.zeros((total, len(r[1])), np.float32)
                     F[i], D[i] = r
         F = F[:n]
-        np.save(cache, F)
+        detect.save_npy(cache, F)
         # 귀 판정이 같은 계산을 다시 하지 않게 함께 저장(무음 창은 0)
-        np.save(vec_file.with_name(vec_file.name.replace('.vec.npy', '.ear.npy')),
+        detect.save_npy(vec_file.with_name(vec_file.name.replace('.vec.npy', '.ear.npy')),
                 (np.zeros((total, 1), np.float32) if D is None else D)[:max(0, len(x) // (2*sr) - 1)])
     F = F[:n].astype(np.float64); ok = np.isfinite(F).all(1)
     m = dict(np.load(model))

@@ -1,6 +1,8 @@
 """검토 목록. 원본 전체를 짧은 행으로 나눠 판정(세부 항목)과 반영 여부를 적음. gui.py 와 build.py 가 같이 씀.
 여기 위쪽 절반(구간 계산)은 numpy 없이 돌고, rows() 만 numpy 를 씀."""
 
+import functools
+
 # (판정, 살림 True / 지움 False). '미미후'는 겹치지 않고 바람 불기로 따로 넣음
 CATEGORIES = [("손+미미나메", True), ("손만", False), ("뇌 핥기·키스", False), ("말소리", False),
               ("미미나메만", True), ("모르겠음", False), ("미미후", True), ("귀 맞춤 키스", True),
@@ -28,12 +30,19 @@ def clock(t):
     return f"{int(t//60)}:{t % 60:04.1f}"
 
 
+@functools.lru_cache(maxsize=4096)       # 검토 목록은 행마다 같은 구간을 다시 읽음
+def _span(s):
+    a, _, b = s.partition("-")
+    return seconds(a.strip()), seconds(b.strip())
+
+
 def parse(texts):
-    out = []
-    for s in texts:
-        a, _, b = s.partition("-")
-        out.append((seconds(a.strip()), seconds(b.strip())))
-    return out
+    return [_span(s) for s in texts]
+
+
+@functools.lru_cache(maxsize=64)
+def _joined(texts):
+    return tuple(join(parse(texts)))
 
 
 def join(spans):
@@ -57,7 +66,9 @@ def covered(spans, a, b):          # [a,b] 가운데 spans 에 든 비율
 def included(segs, row):
     """지금 구간 칸에 적힌 내용까지 반영한 '포함' 여부(아직 다시 만들기 전에도 바로 보이게)"""
     side, a, b = SIDES.get(row["who"], ""), row["a"], row["b"]
-    have = lambda key: covered(parse(segs.get(key, [])), a, b) > 0.5
+    def have(key):                       # covered() 와 같은 계산. 합쳐 둔 구간을 다시 씀
+        spans = _joined(tuple(segs.get(key, [])))
+        return sum(max(0.0, min(e, b) - max(s, a)) for s, e in spans) / max(b - a, 1e-9) > 0.5
     if have("remove_segments" + side) or (row["k"] == "미미후" and have("blow_exclude")):
         return False
     if have("keep_segments" + side) or have("blow_segments"):

@@ -51,6 +51,12 @@ def pcm(path, start, sr):
     x = np.frombuffer(r.stdout[:len(r.stdout)//8*8], np.float32).reshape(-1, 2)
     return np.pad(x, ((0, max(0, 6*sr - len(x))), (0, 0)))[:6*sr]
 
+def ear_diffs(x48):
+    """6초 조각 → 귀 판정에 쓰는 창 3개의 좌우 특징 차이. 무음 창이 있으면 None"""
+    import numpy as np, ear
+    D = [ear.diff(x48[s*48000:(s + 4)*48000]) for s in (0, 1, 2)]
+    return None if any(d is None for d in D) else np.array(D)
+
 def add_review(answers):
     """검토 화면에서 고른 구간: 원본에서 특징을 바로 뽑아 더함. 같은 구간을 다시 답하면 새 답으로 바꿈"""
     import numpy as np, common as c, clips, ear
@@ -60,30 +66,41 @@ def add_review(answers):
     for i, a in enumerate(answers, 1):
         print(f'@@{100*i//len(answers)} 고른 구간의 파형 분석', flush=True)
         k, t, sound = c.key(a['path']), a['start'], a['label']
-        sizes.setdefault(k, Path(a['path']).stat().st_size)
+        if k not in sizes:                                  # 바로 저장해야 다음의 같은 이름·다른 녹음에 번호가 붙음
+            sizes[k] = Path(a['path']).stat().st_size
+            f.write_text(json.dumps(sizes, ensure_ascii=False), encoding='utf-8')
+        side = {'왼쪽': 1, '오른쪽': 0}.get(a.get('ear'))
         cls = c.label(sound); keep = cls in c.KEEP
         new = {'파일': k, '시작': c.mm(t), '끝': c.mm(t + 6), '소리': sound, '처리': '살림' if keep else '지움', '출처': f'앱 검토 {time.strftime("%m%d")}'}
         same = [n for n, r in enumerate(rows) if r['파일'] == k and min(c.sec(r['끝']), t + 6) - max(c.sec(r['시작']), t) >= 4]
-        if same:                                        # 이미 배운 구간: 판정만 바꿈
+        if same:                                        # 이미 배운 구간: 판정과 귀만 바꿈
+            before = changed
             for n in same:
                 if rows[n]['소리'] == sound: continue
                 rows[n].update(소리=sound, 처리=new['처리'], 출처=new['출처']); changed += 1
                 for m in M:
                     if m['row'] == n: m.update(label=cls, keep=keep)
+            if side is not None:
+                name = f'{k}@{int(c.sec(rows[same[0]]["시작"]))}'
+                _, y, _, g = ear.load_data()
+                if not (g == name).any() or (y[g == name] != side).any():
+                    D = ear_diffs(pcm(a['path'], t, 48000))
+                    if D is not None:
+                        ears.append((name, D, side))
+                        if changed == before: changed += 1      # 귀만 바뀐 것도 반영할 답
             continue
         x48, x16 = pcm(a['path'], t, 48000), pcm(a['path'], t, 16000)
         fv, vv = c.window_features(x48, x16, [0, 1, 2])
         rows.append(new); Fs.append(fv.astype(F.dtype)); Vs.append(vv.astype(V.dtype)); added += 1
         M += [dict(row=len(rows) - 1, file=k, t=t + j, label=cls, keep=keep, weight=1/len(fv)) for j in range(len(fv))]
-        clips.cut(a['path'], k, t, t + 6)               # 배운 소리도 함께 보관
-        if a.get('ear') in ('왼쪽', '오른쪽'):
-            D = [ear.diff(x48[s*48000:(s + 4)*48000]) for s in (0, 1, 2)]
-            if all(d is not None for d in D): ears.append((f'{k}@{int(t)}', np.array(D), int(a['ear'] == '왼쪽')))
+        clips.cut(a['path'], k, int(t), int(t) + 6)               # 배운 소리도 함께 보관
+        if side is not None:
+            D = ear_diffs(x48)
+            if D is not None: ears.append((f'{k}@{int(t)}', D, side))
     if not added and not changed: return False
     with open(c.ANSWERS, 'w', encoding='utf-8-sig', newline='') as out:
         w = csv.DictWriter(out, list(rows[0]), lineterminator='\r\n'); w.writeheader(); w.writerows(rows)
     c.save_train(np.concatenate(Fs), np.concatenate(Vs), M)
-    f.write_text(json.dumps(sizes, ensure_ascii=False), encoding='utf-8')
     if ears: ear.add(ears); ear.train()
     print(f'새로 배운 구간 {added}개, 판정을 바꾼 구간 {changed}개')
     return True

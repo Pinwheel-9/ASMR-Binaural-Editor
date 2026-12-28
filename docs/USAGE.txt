@@ -33,8 +33,17 @@ Built-in presets cannot be renamed or deleted. You can add, export and import yo
 ■ Two separate voices
 Use the left and right CV boxes to send one file to each ear. The longer side is trimmed.
 
+■ RAM and storage
+Settings > RAM and storage
+- HDD/SSD (default): long audio data is kept in temporary files. Little RAM, about 5 GB of disk per source hour.
+- RAM: about 1 GB plus 3.5 GB of RAM per source hour, about 1.4 GB of temporary files per hour.
+- Temporary file location: pick a drive or folder. An ASMR_temp folder is created there.
+After Start, the estimate appears on the Progress tab; if it looks too large you are warned and asked whether to continue.
+
 ■ Joining files
 File > join files concatenates two or more files in name order. No speech removal is applied.
+- Fast join: joins without re-encoding. Extension, codec, sample rate and channels must match; no silence trimming or fades (FLAC is re-packed losslessly).
+- Normal join: trims silence, adds fades and re-encodes to the selected output format.
 
 ■ GPU (NVIDIA only)
 Run Install_GPU.bat once. Removed ranges may differ slightly from CPU results.
@@ -46,5 +55,5 @@ A result gets its final name only after it passes the length check. Do not open 
     (run these in the app folder)
     python build.py --source input.m4a --mode sample
     python build.py --left left.m4a --right right.m4a --mode sample
-    python build.py --concat 1.m4a 2.m4a 3.m4a
+    python build.py --concat 1.m4a 2.m4a 3.m4a    (add --fast for a fast join)
     python detect.py recording.m4a -o out

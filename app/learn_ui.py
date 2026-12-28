@@ -1,7 +1,7 @@
 """GUI 안의 학습 화면. 검토 후(검토 목록의 행)와 검토 전(새로 분석한 문항)이 같은 창을 씀. numpy 없이 돎."""
 import array, json, os, random, shutil, subprocess, sys, tempfile, time, wave, zipfile
 import tkinter as tk
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import font as tkfont, messagebox, simpledialog, ttk
 import i18n
 import review
 
@@ -286,11 +286,19 @@ class LearnWindow(tk.Toplevel):
         self.opened = False
         self.load_draft()
         self.title("학습 · " + ("검토 후" if source == "review" else "검토 전"))
-        fit_window(self, 1040, 690, 960, 675); self.transient(app)
+        self.transient(app)
         left = ttk.Frame(self); left.pack(side="left", fill="y", padx=10, pady=10)
         self.tree = ttk.Treeview(left, columns=("t", "w", "a"), show="headings", selectmode="browse", height=12)
+        font = tkfont.nametofont("TkDefaultFont")          # 열 너비는 화면 언어의 가장 긴 글자에 맞춤
+        longest = dict(w=[i18n.tr(s) for s in ("새 문항", "애매", "확실", "배움", "내가 바꿈", "선택")],
+                       a=[f'{i18n.tr(review.shown(n))} {i18n.tr("(배움)")}' for n in LABELS])
+        extra = 0
         for c, t, w in (("t", "구간", 100), ("w", "종류", 80), ("a", "답", 130)):
-            self.tree.heading(c, text=t); self.tree.column(c, width=dp(w), anchor="center")
+            width = max([dp(w)] + [font.measure(s) + dp(14) for s in longest.get(c, ())])
+            extra += width - dp(w)
+            self.tree.heading(c, text=t); self.tree.column(c, width=width, anchor="center", stretch=False)
+        extra = round(extra * 100 / dp(100))              # fit_window 는 배율 100% 기준 값을 받음
+        fit_window(self, 1040 + extra, 690, 960 + extra, 675)     # 넓어진 열만큼 창도 넓힘
         bar = ttk.Scrollbar(left, command=self.tree.yview); self.tree.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y"); self.tree.pack(side="left", fill="y")
         for i in range(len(items)):
@@ -359,6 +367,12 @@ class LearnWindow(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.go(next((i for i, x in enumerate(items) if not x.get("label")), 0))
         self.after(400, lambda: setattr(self, "opened", True))
+        self.update_idletasks()                 # 좁은 화면: 오른쪽이 잘리지 않게 답 열을 줄임
+        need = max(f.winfo_reqwidth() for f in main.winfo_children() if isinstance(f, ttk.Frame))
+        over = left.winfo_reqwidth() + need + 30 - min(dp(1040 + extra), self.winfo_screenwidth() - dp(16))
+        if over > 0:
+            self.tree.column("a", width=max(dp(130), self.tree.column("a", "width") - over))
+            self.tree.configure(displaycolumns=("t", "w", "a"))     # 줄인 폭으로 다시 배치
         self.grab_set(); self.focus_set()
 
     def row(self, i):
@@ -495,7 +509,7 @@ class LearnWindow(tk.Toplevel):
         saved = read_json(DRAFT)
         for x in self.items:
             k = f"{x['path']}|{x['start']}"
-            if x.get("label") and x["label"] != x.get("known"):
+            if x.get("label") and (x["label"] != x.get("known") or x.get("ear")):
                 saved[k] = {f: x[f] for f in ("label", "ear") if f in x}
             else:
                 saved.pop(k, None)

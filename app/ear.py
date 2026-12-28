@@ -2,7 +2,7 @@
 절편이 없어서 좌우를 바꾸면 답도 정확히 바뀜. numpy 만 씀. 학습 자료: training/data/ear.npz"""
 from pathlib import Path
 import numpy as np
-import wavefeat
+import detect, wavefeat
 
 SR = wavefeat.SR
 HERE = Path(__file__).resolve().parent
@@ -22,8 +22,8 @@ def windows(x, cache=None):
     """2초 간격 4초 창의 특징 차이. 무음 창은 모두 0(= 반반)"""
     n = max(0, len(x)//(2*SR) - 1)
     if cache is not None and cache.exists():
-        D = np.load(cache)
-        if len(D) == n: return D
+        D = detect.load_npy(cache)
+        if D is not None and len(D) == n: return D
     D = None
     for i in range(n):
         d = diff(x[2*i*SR:(2*i + 4)*SR])
@@ -31,7 +31,7 @@ def windows(x, cache=None):
             if D is None: D = np.zeros((n, len(d)), np.float32)
             D[i] = d
     if D is None: D = np.zeros((n, 1), np.float32)
-    if cache is not None: np.save(cache, D)
+    if cache is not None: detect.save_npy(cache, D)
     return D
 
 def proba(m, D):              # 왼쪽일 확률

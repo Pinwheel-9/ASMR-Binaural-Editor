@@ -142,6 +142,9 @@ def tr(text):
     at = text.find(": ")                         # "설명: 값"
     if 0 < at < len(text) - 2:
         head, tail = tr(text[:at]), tr(text[at + 2:])
+        label = _exact.get(text[:at + 1])        # 번역 열쇠가 ':' 까지인 말머리
+        if label:
+            return f"{label} {tail}"
         if (head, tail) != (text[:at], text[at + 2:]):
             return f"{head}: {tail}"
     parts = SEPARATOR.split(text)

@@ -31,6 +31,7 @@ A Windows program that layers left-ear and right-ear ASMR scenes so both ears ar
 ## 할 수 있는 것
 
 - 왼쪽 장면과 오른쪽 장면 겹치기
+- [상황별 저장 형식](#format-ko), [램·저장 공간](#ram-ko), [학습 사용법](#train-ko) 안내는 아래에 있습니다
 - 말소리, 음악, 중앙에서 나는 소리 자동 제거
 - 파형을 보고 들으면서 구간 넣고 빼기
 - 프리셋 8종(자연스럽게, 수면, 깊은 수면 등)과 직접 만든 프리셋
@@ -38,6 +39,8 @@ A Windows program that layers left-ear and right-ear ASMR scenes so both ears ar
 - 좌우에 서로 다른 파일 지정
 - 판정이 마음에 들지 않을 때 내 음원으로 학습
 - 음원의 말을 txt, srt 파일로 받아쓰기
+- 파일 이어 붙이기(다시 압축하지 않는 빠른 방식 포함)
+- 긴 작업 데이터를 램과 하드 중 어디에 둘지, 임시 파일을 어느 드라이브에 만들지 선택
 
 말소리 인식은 일본어, 한국어, 영어, 중국어를 따로 설정하지 않고 처리합니다. 화면 언어는 Windows 언어를 따르며 `설정 > 언어`에서 바꿀 수 있습니다. 지원하지 않는 언어 환경에서는 영어로 나옵니다.
 
@@ -50,8 +53,8 @@ A Windows program that layers left-ear and right-ear ASMR scenes so both ears ar
 
 | 구분 | 형식 |
 |---|---|
-| 입력 (음성) | m4a, mp3, aac, ogg, opus, wav, flac |
-| 입력 (영상, 소리만 사용) | mp4, mkv, webm |
+| 입력 (음성) | m4a, mp3, aac, ogg, opus, wav, flac, mka, wma |
+| 입력 (영상, 소리만 사용) | mp4, mkv, webm, ts, mov, flv |
 | 출력 (음성) | ogg(기본), m4a, mp3, aac, opus, wav, flac |
 
 ## 화면
@@ -72,7 +75,7 @@ A Windows program that layers left-ear and right-ear ASMR scenes so both ears ar
 
 설치 프로그램은 없습니다. 압축을 풀고 bat 파일을 실행하면 됩니다.
 
-1. [최신 릴리스](../../releases/latest)에서 `ASMR-Binaural-Editor-v1.0.1.zip`을 받습니다. `Source code`와 `update`가 붙은 파일은 처음 설치용이 아닙니다.
+1. [최신 릴리스](../../releases/latest)에서 `ASMR-Binaural-Editor-v1.0.2.zip`을 받습니다. `Source code`와 `update`가 붙은 파일은 처음 설치용이 아닙니다.
 2. 압축을 풉니다. 한글이 없는 경로를 권장합니다. (예: `C:\ASMR Binaural Editor`)
 3. `ASMR Binaural Editor.bat`을 두 번 누릅니다.
 4. 처음 실행할 때는 필요한 파일을 받습니다. 끝날 때까지 검은 창을 닫지 마세요.
@@ -125,8 +128,134 @@ A Windows program that layers left-ear and right-ear ASMR scenes so both ears ar
 |---|---|
 | 운영체제 | Windows 10 (1803) 이상, 64비트 |
 | 인터넷 | 처음 실행할 때 필요 |
-| 메모리 | 원본 1시간당 약 4.5GB (추정) |
-| GPU | 없어도 됨 (NVIDIA 지원) |
+| 메모리, 저장 공간 | 아래 [램과 저장 공간](#ram-ko) 참고 |
+| GPU | 없어도 됨, [NVIDIA 지원](#gpu-ko) |
+
+<a id="format-ko"></a>
+
+### 상황별 권장 저장 형식
+
+`저장 형식`과 `비트레이트`는 프로그램 화면 위쪽에서 고릅니다.
+
+| 상황 | 저장 형식 | 비트레이트 | 결과 1시간당 용량(약) |
+|---|---|---|---|
+| 평소 듣기, 용량 아끼기 | opus | 192 | 86MB |
+| 여러 기기에서 재생 (아이폰, 차량 등) | m4a | 192 또는 256 | 86~115MB |
+| 원본 비트레이트에 맞추기 | opus 또는 m4a | 원본과 같게 | 원본에 따라 다름 |
+| 나중에 다시 편집 | wav | 해당 없음 | 690MB |
+
+- 겹치면서 다시 압축하므로 손실 압축 형식(opus, m4a, ogg 등)은 원본과 완전히 같지는 않습니다. 비트레이트를 원본보다 높여도 음질이 좋아지지 않습니다.
+- `원본과 같게`는 입력 파일 가운데 **가장 높은** 비트레이트를 따릅니다. M4A와 WAV를 섞으면 320kbps(ogg는 500kbps)가 되기 쉬우니, 용량을 줄이려면 192를 직접 고르세요.
+- 기본값은 ogg입니다. 일부 기기와 앱에서는 ogg, opus가 재생되지 않을 수 있습니다.
+- flac은 24비트로 저장되어 wav(16비트)보다 작지 않을 수 있습니다.
+- 인코딩 속도는 wav, flac이 가장 빠릅니다. 다만 전체 작업 시간은 대부분 분석이 차지합니다.
+
+<a id="gpu-ko"></a>
+
+### GPU (NVIDIA)
+
+GPU는 없어도 됩니다. AMD, Intel 그래픽카드에서는 CPU로 분석합니다.
+
+- NVIDIA GPU를 쓰려면 프로그램을 닫고 `Install_GPU.bat`을 한 번 실행합니다.
+- `설정 > 분석·GPU`의 `GPU로 분석하기 (NVIDIA만)`로 켜고 끕니다. 바꾸면 다시 분석합니다.
+- GPU를 쓸 수 없는 상태면 CPU로 분석합니다.
+- 음성 인식은 GPU에서 CPU와 다른 모델을 쓰므로, 실제 녹음에서는 말 제거 결과가 CPU와 조금 다를 수 있습니다.
+- 핥기 판정에 쓰는 소리 분류는 GPU를 켜도 CPU에서 같은 모델로 실행합니다.
+
+<a id="ram-ko"></a>
+
+### 램과 저장 공간
+
+**긴 음원은 저장 공간이나 램을 많이 씁니다.** m4a, mp3 같은 압축 파일은 용량이 작아도 작업할 때 풀어서 쓰기 때문에, 사용량은 파일 용량이 아니라 **길이**로 정해집니다.
+
+`설정 > 램·저장 공간`에서 고릅니다.
+
+| 원본 길이 | 하드·SSD 방식 (기본): 램 / 임시 파일 | 램 방식: 램 / 임시 파일 |
+|---|---|---|
+| 1시간 | 약 1.5GB / 5GB | 약 4.5GB / 1.4GB |
+| 2시간 | 약 2GB / 10GB | 약 8GB / 2.8GB |
+| 4시간 | 약 3GB / 20GB | 약 15GB / 5.6GB |
+
+- 여유를 둔 추정값입니다. 완성 파일 공간은 따로 필요합니다(1시간당 ogg·m4a 약 0.15GB, wav 약 0.7GB).
+- 임시 파일은 기본적으로 저장할 폴더 안에 만듭니다. C 드라이브가 좁으면 다른 드라이브를 고를 수 있습니다. 고른 곳에는 `ASMR_temp` 폴더가 생깁니다.
+- `시작`을 누르면 진행 상황 탭에 예상 사용량이 나오고, 모자라 보이면 경고 창이 뜹니다. 그대로 진행할 수도 있습니다.
+- 여러 음원을 대기열에 넣으면 램과 임시 파일은 가장 긴 항목을 기준으로 봅니다.
+- 하드·SSD 방식에서는 작업 관리자의 메모리 사용량이 캐시 때문에 높게 보일 수 있습니다.
+- 임시 파일을 많이 쓰고 지우므로 HDD보다 SSD가 빠릅니다.
+
+#### 어느 쪽을 고를까
+
+![램·저장 공간 설정](docs/images/storage.png)
+
+| 상황 | 선택 |
+|---|---|
+| 잘 모르겠음 | 하드·SSD (기본) |
+| 램이 16GB 이하이고 음원이 김 | 하드·SSD |
+| 램은 넉넉한데 저장 공간이 좁음 | 램 |
+| C 드라이브만 좁음 | 임시 파일 저장 위치를 다른 드라이브로 변경 |
+
+<a id="train-ko"></a>
+
+## 학습 사용법
+
+자동 판정이 마음에 들지 않을 때, 짧은 구간을 직접 듣고 답해서 내 음원에 맞게 가르치는 기능입니다. 먼저 `시작`을 한 번 눌러 모델을 받아 두세요. 처음 학습할 때는 필요한 파이썬 패키지를 더 받습니다(인터넷 필요).
+
+| 방법 | 언제 | 여는 곳 |
+|---|---|---|
+| 검토 전 학습 | 새 음원을 만들기 전에 먼저 가르칠 때 | 대기열에서 항목을 고르고 왼쪽 아래 `검토 전 학습` |
+| 검토 후 학습 | 만들어 본 결과의 판정을 고칠 때 | `검토` 탭의 `학습` 버튼 |
+
+두 방법 모두 `학습` 메뉴에서도 열 수 있습니다.
+
+### 검토 전 학습
+
+1. 대기열에서 음원을 고르고 `검토 전 학습`을 누릅니다.
+2. 물어볼 문항 수를 정합니다(5~100, 기본 30).
+3. 분석이 끝나면 학습 창이 열립니다. 도중에 닫아도 다음에 이어서 답할 수 있습니다.
+
+### 검토 후 학습
+
+1. `시작`으로 결과를 만든 뒤 `검토` 탭을 엽니다.
+2. 틀린 행은 판정을 바꾸고, 가르치고 싶은 행은 골라 둡니다.
+3. `학습`을 누릅니다. 바꾼 판정, 고른 행, 프로그램이 애매해하는 곳이 문항으로 담깁니다. 이미 확신하거나 배운 곳도 확인용으로 섞입니다.
+
+### 학습 창에서 답하기
+
+![학습 창](docs/images/learn.png)
+
+- 왼쪽 목록에서 문항을 고릅니다. 한 문항은 6초입니다.
+- 파형의 위는 왼쪽 귀, 아래는 오른쪽 귀입니다. 파형을 누르면 그 위치부터 재생합니다.
+- 들리는 소리에 맞는 단추를 누르거나 숫자 키를 누릅니다.
+- 미미나메가 들어간 답(1, 2, 4번)은 어느 쪽 귀인지도 고를 수 있습니다. 좌우 CV를 따로 지정한 항목의 검토 후 학습에서는 묻지 않습니다.
+
+| 키 | 답 | 결과 |
+|---|---|---|
+| 1 | 손+미미나메 | 살림 |
+| 2 | 미미나메만 | 살림 |
+| 3 | 귀 맞춤 키스 | 살림 |
+| 4 | 복수 사운드 | 살림 |
+| 5 | 미미후 | 바람 |
+| 6 | 손만 | 지움 |
+| 7 | 뇌 핥기·키스 | 지움 |
+| 8 | 말소리 | 지움 |
+| 9 | 귀 만지기+말 | 지움 |
+| 0 | 복수 사운드 | 지움 |
+| - | 모르겠음 (건너뜀) | 배우지 않음 |
+
+`복수 사운드`는 핥는 소리 사이에 아주 작고 짧은 속삭임 같은 다른 소리가 섞인 구간입니다.
+
+`스페이스`는 재생/일시정지, `←` `→`는 이전/다음 문항입니다.
+
+### 반영하고 되돌리기
+
+1. `학습 반영`을 누르고 진행 상황 탭에 완료가 뜰 때까지 기다립니다.
+2. `반영 뒤 바로 다시 만들기`가 켜져 있으면(기본) 대기열에 있는 해당 음원을 다시 만듭니다.
+3. 답한 음원에는 `남길 소리` 탭의 `학습한 자료를 바탕으로 판단하기`가 자동으로 켜집니다. 다른 음원에도 적용하려면 이 항목을 켜세요.
+
+- `정확도 검사까지`를 켜면 몇 분 더 걸립니다.
+- 되돌리려면 `학습 > 마지막 학습 되돌리기`를 누릅니다.
+- 학습해도 나아지지 않으면 `tools\Learn3_Request_Analysis.bat`으로 분석용 zip을 만들 수 있습니다. 음원 조각과 파일 이름이 들어 있으니 공개 게시판에는 올리지 마세요.
+- 업데이트할 때 학습 결과를 지키려면 [주의 사항](#주의-사항)의 방법을 따르세요.
 
 ## 자주 묻는 질문
 
@@ -206,6 +335,7 @@ The audio in the screenshots is a synthetic test sound made for illustration.
 ## What it does
 
 - Layers left-ear and right-ear scenes
+- See below for [output formats](#format-en), [RAM and disk space](#ram-en) and [training](#train-en)
 - Removes speech, music and center sounds automatically
 - Lets you include or exclude ranges while listening with a waveform view
 - Has 8 presets (Natural, Sleep, Deep sleep and others), plus your own
@@ -213,6 +343,8 @@ The audio in the screenshots is a synthetic test sound made for illustration.
 - Can use a different file for each ear
 - Can be trained on your own audio when you disagree with a verdict
 - Transcribes speech to txt and srt files
+- Joins files, including a fast mode without re-encoding
+- Lets you keep long working data in RAM or on disk, and choose the drive for temporary files
 
 Speech recognition handles Japanese, Korean, English and Chinese without any setting. The UI follows the Windows language and can be changed in `Settings > Language`. Other system languages see English.
 
@@ -225,8 +357,8 @@ Speech recognition handles Japanese, Korean, English and Chinese without any set
 
 | Type | Formats |
 |---|---|
-| Audio input | m4a, mp3, aac, ogg, opus, wav, flac |
-| Video input (only the audio is used) | mp4, mkv, webm |
+| Audio input | m4a, mp3, aac, ogg, opus, wav, flac, mka, wma |
+| Video input (only the audio is used) | mp4, mkv, webm, ts, mov, flv |
 | Audio output | ogg (default), m4a, mp3, aac, opus, wav, flac |
 
 ## Screenshots
@@ -247,7 +379,7 @@ Settings
 
 There is no installer. Extract the archive and run the bat file.
 
-1. Download `ASMR-Binaural-Editor-v1.0.1.zip` from the [latest release](../../releases/latest). `Source code` and the `update` file are not for a first install.
+1. Download `ASMR-Binaural-Editor-v1.0.2.zip` from the [latest release](../../releases/latest). `Source code` and the `update` file are not for a first install.
 2. Extract it. A path without non-English characters is recommended (for example `C:\ASMR Binaural Editor`).
 3. Double-click `ASMR Binaural Editor.bat`.
 4. The first run downloads the required files. Do not close the console window until it finishes.
@@ -300,8 +432,134 @@ See [USAGE.txt](docs/USAGE.txt) for details.
 |---|---|
 | OS | Windows 10 (1803) or later, 64-bit |
 | Internet | Required on first run |
-| Memory | About 4.5 GB per hour of source audio (estimate) |
-| GPU | Optional (NVIDIA) |
+| RAM and disk space | See [RAM and disk space](#ram-en) below |
+| GPU | Optional ([NVIDIA](#gpu-en)) |
+
+<a id="format-en"></a>
+
+### Which output format to use
+
+Choose `Format` and `Bitrate` at the top of the program window.
+
+| Situation | Format | Bitrate | Size per hour of result (approx.) |
+|---|---|---|---|
+| Everyday listening, small files | opus | 192 | 86 MB |
+| Playing on many devices (iPhone, car and so on) | m4a | 192 or 256 | 86 to 115 MB |
+| Matching the source bitrate | opus or m4a | Same as source | depends on the source |
+| Editing again later | wav | not used | 690 MB |
+
+- Audio is re-encoded when layered, so lossy formats (opus, m4a, ogg and so on) are not identical to the source. A bitrate above the source does not improve quality.
+- `Same as source` follows the **highest** bitrate among the input files. Mixing M4A and WAV usually gives 320 kbps (500 kbps for ogg), so pick 192 yourself for smaller files.
+- The default is ogg. Some devices and apps cannot play ogg or opus.
+- flac is saved as 24-bit, so it may not be smaller than wav (16-bit).
+- wav and flac encode fastest, but most of the total time is analysis.
+
+<a id="gpu-en"></a>
+
+### GPU (NVIDIA)
+
+A GPU is not required. With AMD or Intel graphics, analysis runs on the CPU.
+
+- To use an NVIDIA GPU, close the program and run `Install_GPU.bat` once.
+- Turn it on or off with `Analyse with GPU (NVIDIA only)` in `Settings > Analysis/GPU`. Changing it analyzes again.
+- If the GPU cannot be used, analysis runs on the CPU.
+- Speech recognition uses a different model on the GPU, so on real recordings the speech removal results may differ slightly from the CPU.
+- Sound classification, which licking judgement relies on, runs on the CPU with the same model even when the GPU is on.
+
+<a id="ram-en"></a>
+
+### RAM and disk space
+
+**Long audio needs a lot of disk space or RAM.** Compressed files such as m4a and mp3 are decoded while working, so usage depends on the **duration**, not the file size.
+
+Choose in `Settings > RAM and storage`.
+
+| Source length | HDD/SSD mode (default): RAM / temporary files | RAM mode: RAM / temporary files |
+|---|---|---|
+| 1 hour | about 1.5 GB / 5 GB | about 4.5 GB / 1.4 GB |
+| 2 hours | about 2 GB / 10 GB | about 8 GB / 2.8 GB |
+| 4 hours | about 3 GB / 20 GB | about 15 GB / 5.6 GB |
+
+- These are estimates with some margin. Finished files need extra space (per hour, about 0.15 GB for ogg or m4a, about 0.7 GB for wav).
+- Temporary files go inside the output folder by default. You can pick another drive; an `ASMR_temp` folder is created there.
+- After `Start`, the estimate appears on the Progress tab. A warning opens if it looks too large, and you can still continue.
+- With several files queued, RAM and temporary space are judged by the longest one.
+- In HDD/SSD mode, Task Manager may show high memory use because of the file cache.
+- An SSD is faster than an HDD for the temporary files.
+
+#### Which mode to choose
+
+![RAM and storage settings](docs/images/storage-en.png)
+
+| Situation | Choice |
+|---|---|
+| Not sure | HDD/SSD (default) |
+| 16 GB of RAM or less and long audio | HDD/SSD |
+| Plenty of RAM but little disk space | RAM |
+| Only the C drive is small | Move the temporary file location to another drive |
+
+<a id="train-en"></a>
+
+## Training
+
+When you disagree with the automatic verdicts, you can listen to short clips and answer to teach the program about your audio. Press `Start` once first so the models are downloaded. The first training also downloads the required Python packages (internet needed).
+
+| Method | When | Where to open it |
+|---|---|---|
+| Train Before Review | To teach on a new source before making it | Select an item in the queue, then `Train Before Review` at the bottom left |
+| Train After Review | To correct the verdicts of a result you made | The `Training` button on the `Review` tab |
+
+Both are also in the `Training` menu.
+
+### Train Before Review
+
+1. Select a source in the queue and press `Train Before Review`.
+2. Choose how many questions to answer (5 to 100, default 30).
+3. The training window opens after the analysis. If you close it midway, you can continue later.
+
+### Train After Review
+
+1. Make a result with `Start`, then open the `Review` tab.
+2. Change the verdict of wrong rows, and select rows you want to teach.
+3. Press `Training`. The questions include your changes, the selected rows and places the program is unsure about. Some places it is already sure of, or has learned, are mixed in to check them.
+
+### Answering in the training window
+
+![Training window](docs/images/learn-en.png)
+
+- Pick a question in the list on the left. Each question is 6 seconds.
+- The top of the waveform is the left ear, the bottom is the right ear. Click the waveform to play from there.
+- Press the button that matches what you hear, or its number key.
+- For answers that include ear licking (1, 2 and 4), you can also say which ear. Training after review does not ask this for items with separate L/R CVs.
+
+| Key | Answer | Result |
+|---|---|---|
+| 1 | Hand + ear lick | Keep |
+| 2 | Ear lick only | Keep |
+| 3 | Ear kiss | Keep |
+| 4 | Multiple sounds | Keep |
+| 5 | Ear blowing | Blow |
+| 6 | Hand only | Remove |
+| 7 | Brain lick/kiss | Remove |
+| 8 | Speech | Remove |
+| 9 | Ear touch + speech | Remove |
+| 0 | Multiple sounds | Remove |
+| - | Not sure (skip) | Not learned |
+
+`Multiple sounds` means licking with another sound mixed in, such as a very quiet, short whisper.
+
+`Space` plays or pauses, and `←` `→` move between questions.
+
+### Applying and undoing
+
+1. Press `Apply` and wait until the Progress tab shows that it is done.
+2. With `Render again after applying` on (default), the matching sources in the queue are made again.
+3. `Judge using trained data` on the `Keep` tab is turned on for the sources you answered about. Turn it on for other sources to apply the training to them.
+
+- `Also check accuracy` takes a few minutes more.
+- To undo, use `Training > Undo Last Training`.
+- If training does not help, `tools\Learn3_Request_Analysis.bat` creates zip files for analysis. They contain audio clips and file names, so do not post them publicly.
+- To keep training results when updating, follow [Cautions](#cautions).
 
 ## FAQ
 

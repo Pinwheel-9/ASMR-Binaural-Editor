@@ -10,7 +10,7 @@ sys.path.insert(0, str(PROG))
 ANSWERS = PROG / 'answers.csv'
 KEEP = ('mimi', 'blow', 'kiss', 'multi')      # multi = 복수 사운드(미미나메 사이에 아주 작고 짧은 속삭임 등)
 CLASSES = ('mimi', 'blow', 'kiss', 'multi', 'mix', 'hand', 'brain', 'speech')   # mix = 복수 사운드(지움). 'unknown', 'similar' 는 학습에서 뺌
-AUDIO = ('.m4a', '.mp3', '.wav', '.ogg', '.flac', '.mp4', '.aac', '.opus')
+AUDIO = ('.m4a', '.mp3', '.wav', '.ogg', '.flac', '.mp4', '.aac', '.opus', '.mkv', '.webm', '.ts', '.mov', '.flv', '.mka', '.wma')
 
 def join_parts(folder=DATA):
     """pack.py 가 29MB 에 맞추려고 자른 파일(.part001of003 …)을 다시 합침. 조각이 다 모였을 때만"""

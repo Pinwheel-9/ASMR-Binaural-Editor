@@ -5,7 +5,8 @@ from common import *
 
 OUT = PROG / 'learning'
 import i18n, migrate
-migrate.run(PROG); i18n.english_console()
+migrate.run(PROG)
+if not os.environ.get("ASMR_GUI"): i18n.english_console()     # 편집기의 학습에서는 화면 언어로 옮기도록 원문 그대로 보냄
 LOG = BASE / 'training_log.txt'
 SAVE = (DATA / 'train.npz', DATA / 'train_meta.json', ANSWERS, PROG / 'wave_model.npz', DATA / 'ear.npz', PROG / 'ear_model.npz')   # 답 반영 때 바뀌는 것
 NEEDED = ('sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17', 'sherpa-onnx-ced-mini-audio-tagging-2024-04-19')
