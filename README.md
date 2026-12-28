@@ -626,7 +626,7 @@ Open an [issue](../../issues) with your Windows version, program version and wha
 
 | Use | Allowed |
 |---|---|
-| Personal and noncommercial use | Yes, free |
+| Personal and noncommercial use | Yes |
 | Noncommercial modification and redistribution (with license and copyright notice) | Yes |
 | Commercial use (selling, paid services, work for profit, etc.) | No |
 
