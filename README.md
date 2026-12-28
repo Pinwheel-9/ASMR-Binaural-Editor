@@ -4,25 +4,38 @@
 
 A Windows program that layers left-ear and right-ear ASMR scenes so both ears are heard at once.
 
-[한국어](#korean) | [English](#english)
+<div align="center">
 
-[다운로드 / Download](https://github.com/Pinwheel-9/ASMR-Binaural-Editor/releases/latest)
+[한국어](#korean) | [English](#english)<br>
 
-지원 언어: 한국어, English, 日本語, 简体中文
+[다운로드 / Download](https://github.com/Pinwheel-9/ASMR-Binaural-Editor/releases/latest)<br>
+
+Languages: 한국어 · English · 日本語 · 中文
+
+</div>
 
 <a id="korean"></a>
 
-## 소개
+## 개요
 
-이 프로그램은 **미미나메(귀 핥기)** 를 주로 듣기 위해 만들었습니다.
+이 프로그램은 **미미나메(귀 핥기) ASMR**을 비롯해 좌우 귀의 장면이 번갈아 녹음된 스테레오 ASMR 음원을 자동으로 분석하고 편집한 뒤, 원하는 형식으로 인코딩하기 위해 제작되었습니다.
 
-미미나메(귀 핥기) ASMR은 보통 왼쪽과 오른쪽이 번갈아 나옵니다. 이 프로그램은 두 장면을 같은 시간대에 겹쳐 줍니다.
+스테레오 채널을 분석하여 왼쪽과 오른쪽 귀의 장면을 구분하고, 이를 하나의 타임라인으로 재구성합니다.
 
-말소리나 음악처럼 빼고 싶은 부분은 자동으로 찾고, 결과는 직접 들어 보면서 고칠 수 있습니다.
+말소리나 음악 등의 구간을 자동으로 감지할 수 있으며, 파형 검수 화면에서 결과를 미리 듣고 구간을 직접 수정할 수도 있습니다.
 
-이 프로그램은 AI인 Claude(Anthropic)를 활용해 만들었습니다.
+> **주요 용도:** 좌우 귀의 소리가 번갈아 녹음된 스테레오 ASMR 음원을 자동으로 분석·편집한 뒤 원하는 형식으로 인코딩합니다.<br>
+> KU100이나 3Dio와 같은 특정 장비로 녹음한 음원에 한정되지 않습니다. 녹음 장비와 관계없이 좌우 구분이 가능한 스테레오 음원 파일이라면 사용할 수 있습니다.<br>
+> 일반적인 3D 공간음향 렌더러나 모노 음원을 바이노럴 음원으로 변환하는 프로그램은 아닙니다.
 
-비상업적 목적이면 무료로 쓸 수 있고, 상업적 이용은 할 수 없습니다. 저작권은 제작자에게 있습니다.
+음원 분석과 편집은 PC 안에서 수행하며 원본 음원은 서버로 업로드하지 않습니다.
+
+최초 실행에 필요한 구성 요소 다운로드와 업데이트 확인에는 인터넷 연결이 필요합니다.
+
+개발 과정에서 Claude(Anthropic)를 활용했습니다.
+
+현재 공개 버전은 PolyForm Noncommercial 1.0.0에 따라 비상업적 용도로 제공됩니다.<br>
+별도 허가 없는 상업적 이용은 허용되지 않습니다. 저작권은 제작자에게 있습니다.
 
 ![검토 화면](docs/images/review.png)
 
@@ -318,15 +331,24 @@ GPU는 없어도 됩니다. AMD, Intel 그래픽카드에서는 CPU로 분석합
 
 ## Overview
 
-This program was made mainly for listening to **ear licking**.
+This tool was developed to automatically analyze and edit stereo ASMR recordings, particularly **ear-licking (miminame) ASMR**, where left-ear and right-ear scenes alternate, and encode the edited audio into the desired format.
 
-Ear-licking ASMR usually alternates between the left and right ear. This program layers the two sides onto the same timeline.
+It analyzes the stereo channels to distinguish left-ear and right-ear scenes, then recombines them on a shared timeline.
 
-It finds parts you would want removed, such as speech or music, and you can listen to the result and correct it yourself.
+Sections such as speech or music can be automatically detected, and you can preview the results and manually adjust ranges in the waveform review screen.
 
-This program was made with the help of Claude, an AI by Anthropic.
+> **Main purpose:** Automatically editing stereo ASMR recordings with alternating left-ear and right-ear scenes, then encoding the edited audio into the desired format.<br>
+> The tool is not limited to recordings made with specific equipment such as the KU100 or 3Dio. It can be used with stereo audio files that contain distinguishable left-ear and right-ear audio, regardless of the recording equipment.<br>
+> This is not a general-purpose 3D spatial audio renderer or a tool for converting mono audio into binaural audio.
 
-It is free to use for noncommercial purposes. Commercial use is not permitted. Copyright belongs to the author.
+Audio analysis and editing are performed locally on your PC. Source audio is never uploaded to a server.
+
+An internet connection is required on first launch to download the necessary components and to check for updates.
+
+Claude (Anthropic) was used during development.
+
+The current public release is provided for non-commercial use under the PolyForm Noncommercial 1.0.0 license.<br>
+Commercial use is not permitted without separate permission. Copyright belongs to the author.
 
 ![Review screen](docs/images/review-en.png)
 
