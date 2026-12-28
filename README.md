@@ -1,16 +1,15 @@
-# ASMR Binaural Editor
-
-왼쪽 귀 장면과 오른쪽 귀 장면을 겹쳐, 양쪽에서 동시에 들리는 음원을 만드는 윈도우 프로그램입니다.
-
-A Windows program that layers left-ear and right-ear ASMR scenes so both ears are heard at once.
-
 <div align="center">
 
-[한국어](#korean) | [English](#english)<br>
+# ASMR Binaural Editor
 
-[다운로드 / Download](https://github.com/Pinwheel-9/ASMR-Binaural-Editor/releases/latest)<br>
+왼쪽 귀 장면과 오른쪽 귀 장면을 겹쳐, 양쪽에서 동시에 들리는 음원을 만드는 윈도우 프로그램입니다<br>
+A Windows program that layers left-ear and right-ear ASMR scenes so both ears are heard at once.
 
 Languages: 한국어 · English · 日本語 · 中文
+
+[한국어](#korean) | [English](#english)
+
+[다운로드 / Download](https://github.com/Pinwheel-9/ASMR-Binaural-Editor/releases/latest)<br>
 
 </div>
 
@@ -24,18 +23,14 @@ Languages: 한국어 · English · 日本語 · 中文
 
 말소리나 음악 등의 구간을 자동으로 감지할 수 있으며, 파형 검수 화면에서 결과를 미리 듣고 구간을 직접 수정할 수도 있습니다.
 
+> [!NOTE]
 > **주요 용도:** 좌우 귀의 소리가 번갈아 녹음된 스테레오 ASMR 음원을 자동으로 분석·편집한 뒤 원하는 형식으로 인코딩합니다.<br>
 > KU100이나 3Dio와 같은 특정 장비로 녹음한 음원에 한정되지 않습니다. 녹음 장비와 관계없이 좌우 구분이 가능한 스테레오 음원 파일이라면 사용할 수 있습니다.<br>
 > 일반적인 3D 공간음향 렌더러나 모노 음원을 바이노럴 음원으로 변환하는 프로그램은 아닙니다.
 
-음원 분석과 편집은 PC 안에서 수행하며 원본 음원은 서버로 업로드하지 않습니다.
-
-최초 실행에 필요한 구성 요소 다운로드와 업데이트 확인에는 인터넷 연결이 필요합니다.
-
-개발 과정에서 Claude(Anthropic)를 활용했습니다.
-
-현재 공개 버전은 PolyForm Noncommercial 1.0.0에 따라 비상업적 용도로 제공됩니다.<br>
-별도 허가 없는 상업적 이용은 허용되지 않습니다. 저작권은 제작자에게 있습니다.
+- **로컬 처리:** 음원 분석과 편집은 PC 안에서 수행하며 원본 음원은 서버로 업로드하지 않습니다.
+- **인터넷 연결:** 최초 실행에 필요한 구성 요소 다운로드와 업데이트 확인에는 인터넷 연결이 필요합니다.
+- **개발 보조:** 개발 과정에서 Claude(Anthropic)를 활용했습니다.
 
 ![검토 화면](docs/images/review.png)
 
@@ -88,7 +83,7 @@ Languages: 한국어 · English · 日本語 · 中文
 
 설치 프로그램은 없습니다. 압축을 풀고 bat 파일을 실행하면 됩니다.
 
-1. [최신 릴리스](../../releases/latest)에서 `ASMR-Binaural-Editor-v1.0.2.zip`을 받습니다. `Source code`와 `update`가 붙은 파일은 처음 설치용이 아닙니다.
+1. [최신 릴리스](../../releases/latest)에서 `ASMR-Binaural-Editor-최신버전.zip`을 받습니다. `Source code`와 `update`가 붙은 파일은 처음 설치용이 아닙니다.
 2. 압축을 풉니다. 한글이 없는 경로를 권장합니다. (예: `C:\ASMR Binaural Editor`)
 3. `ASMR Binaural Editor.bat`을 두 번 누릅니다.
 4. 처음 실행할 때는 필요한 파일을 받습니다. 끝날 때까지 검은 창을 닫지 마세요.
@@ -295,8 +290,6 @@ GPU는 없어도 됩니다. AMD, Intel 그래픽카드에서는 CPU로 분석합
 
 ## 주의 사항
 
-1.0.1부터는 프로그램을 켤 때 새 버전이 있으면 업데이트할지 묻습니다. `예`를 누르면 학습 결과와 설정은 두고 프로그램 파일만 바꾼 뒤 다시 켭니다. 자동 확인은 `설정` 메뉴에서 켜고 끌 수 있고, `도움말` 메뉴에서 직접 확인할 수도 있습니다. 1.0.0에서 올릴 때는 아래 방법으로 한 번 직접 업데이트해야 합니다.
-
 > [!IMPORTANT]
 > **직접 업데이트할 때는 반드시 `update`가 붙은 파일을 쓰세요.** 전체 압축 파일로 덮어쓰면 **학습한 결과가 사라지고** 설정도 처음 상태가 됩니다.
 >
@@ -314,12 +307,14 @@ GPU는 없어도 됩니다. AMD, Intel 그래픽카드에서는 CPU로 분석합
 - 보증 없이 제공되며, 사용 중 생긴 문제의 책임은 사용자에게 있습니다.
 
 ## 라이선스
-
-[PolyForm Noncommercial 1.0.0](LICENSE.txt)을 따릅니다. 저작권은 제작자에게 있습니다.
+> [!IMPORTANT]
+> **라이선스 및 저작권**<br>
+> 현재 공개 버전은 [PolyForm Noncommercial 1.0.0](LICENSE.txt)에 따라 비상업적 용도로 제공됩니다.<br>
+> 별도 허가 없는 상업적 이용은 허용되지 않습니다. 저작권은 제작자에게 있습니다.
 
 | 용도 | 가능 여부 |
 |---|---|
-| 개인적, 비상업적 사용 | 가능 (무료) |
+| 개인적, 비상업적 사용 | 가능 |
 | 비상업적 수정과 재배포 (라이선스와 저작권 표시 포함) | 가능 |
 | 상업적 이용 (판매, 유료 서비스, 수익 목적의 작업 등) | 불가 |
 
@@ -331,24 +326,22 @@ GPU는 없어도 됩니다. AMD, Intel 그래픽카드에서는 CPU로 분석합
 
 ## Overview
 
-This tool was developed to automatically analyze and edit stereo ASMR recordings, particularly **ear-licking (miminame) ASMR**, where left-ear and right-ear scenes alternate, and encode the edited audio into the desired format.
+This program was developed to automatically analyze and edit stereo ASMR recordings, particularly **ear-licking (miminame) ASMR**, where left-ear and right-ear scenes alternate, and encode the edited audio into the desired format.
 
 It analyzes the stereo channels to distinguish left-ear and right-ear scenes, then recombines them on a shared timeline.
 
 Sections such as speech or music can be automatically detected, and you can preview the results and manually adjust ranges in the waveform review screen.
 
-> **Main purpose:** Automatically editing stereo ASMR recordings with alternating left-ear and right-ear scenes, then encoding the edited audio into the desired format.<br>
-> The tool is not limited to recordings made with specific equipment such as the KU100 or 3Dio. It can be used with stereo audio files that contain distinguishable left-ear and right-ear audio, regardless of the recording equipment.<br>
+> [!NOTE]
+> **Main purpose:** Automatically analyze and edit stereo ASMR recordings with alternating left-ear and right-ear scenes, then encode the edited audio into the desired format.
+>
+> The tool is not limited to recordings made with specific equipment such as the KU100 or 3Dio. It can be used with any stereo audio file that contains distinguishable left-ear and right-ear audio.
+>
 > This is not a general-purpose 3D spatial audio renderer or a tool for converting mono audio into binaural audio.
 
-Audio analysis and editing are performed locally on your PC. Source audio is never uploaded to a server.
-
-An internet connection is required on first launch to download the necessary components and to check for updates.
-
-Claude (Anthropic) was used during development.
-
-The current public release is provided for non-commercial use under the PolyForm Noncommercial 1.0.0 license.<br>
-Commercial use is not permitted without separate permission. Copyright belongs to the author.
+- **Local processing:** Audio analysis and editing are performed locally on your PC. Original audio is never uploaded to a server.
+- **Internet connection:** An internet connection is required to download necessary components on first launch and to check for updates.
+- **Development assistance:** Claude (Anthropic) was used during development.
 
 ![Review screen](docs/images/review-en.png)
 
@@ -401,7 +394,7 @@ Settings
 
 There is no installer. Extract the archive and run the bat file.
 
-1. Download `ASMR-Binaural-Editor-v1.0.2.zip` from the [latest release](../../releases/latest). `Source code` and the `update` file are not for a first install.
+1. Download `ASMR-Binaural-Editor-latest.zip` from the [latest release](../../releases/latest). `Source code` and the `update` file are not for a first install.
 2. Extract it. A path without non-English characters is recommended (for example `C:\ASMR Binaural Editor`).
 3. Double-click `ASMR Binaural Editor.bat`.
 4. The first run downloads the required files. Do not close the console window until it finishes.
@@ -608,8 +601,6 @@ Open an [issue](../../issues) with your Windows version, program version and wha
 
 ## Cautions
 
-From 1.0.1 the program asks to update when a new version is available at startup. `Yes` replaces the program files, keeps your training results and settings, and restarts. The automatic check can be turned on or off in the `Settings` menu, and you can check manually in the `Help` menu. Updating from 1.0.0 has to be done by hand once, as below.
-
 > [!IMPORTANT]
 > **Always use the `update` file to update by hand.** Overwriting with the full archive **erases your training results** and resets your settings.
 >
@@ -628,7 +619,10 @@ From 1.0.1 the program asks to update when a new version is available at startup
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.txt). Copyright belongs to the author.
+> [!IMPORTANT]
+> **License and Copyright**<br>
+> The current public release is provided for non-commercial use under the [PolyForm Noncommercial 1.0.0](LICENSE.txt) license.<br>
+> Commercial use is not permitted without separate permission. Copyright belongs to the author.
 
 | Use | Allowed |
 |---|---|
