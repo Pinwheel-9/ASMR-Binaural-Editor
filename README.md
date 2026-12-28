@@ -294,7 +294,7 @@ GPU는 없어도 됩니다. AMD, Intel 그래픽카드에서는 CPU로 분석합
 > **직접 업데이트할 때는 반드시 `update`가 붙은 파일을 쓰세요.** 전체 압축 파일로 덮어쓰면 **학습한 결과가 사라지고** 설정도 처음 상태가 됩니다.
 >
 > 1. 프로그램을 닫습니다.
-> 2. `ASMR-Binaural-Editor-v버전-update.zip`의 압축을 풉니다.
+> 2. `ASMR-Binaural-Editor-최신버전-update.zip`의 압축을 풉니다.
 > 3. 안에 있는 `ASMR Binaural Editor` 폴더의 **내용물**을 복사해 기존 프로그램 폴더에 붙여넣고, `덮어쓰기`를 선택합니다.
 >
 > 기존 폴더를 지우고 새로 풀어도 학습한 결과가 사라집니다.
@@ -605,7 +605,7 @@ Open an [issue](../../issues) with your Windows version, program version and wha
 > **Always use the `update` file to update by hand.** Overwriting with the full archive **erases your training results** and resets your settings.
 >
 > 1. Close the program.
-> 2. Extract `ASMR-Binaural-Editor-v<version>-update.zip`.
+> 2. Extract `ASMR-Binaural-Editor-latest-update.zip`.
 > 3. Copy the **contents** of its `ASMR Binaural Editor` folder, paste them into your existing program folder and choose to replace the files.
 >
 > Deleting the old folder and extracting again also erases your training results.
