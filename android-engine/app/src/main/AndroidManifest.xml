@@ -8,6 +8,7 @@
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
+    <activity android:name=".Options" android:exported="false" android:label="설정" android:windowSoftInputMode="stateHidden"/>
     <service android:name=".Work" android:exported="false" android:foregroundServiceType="dataSync"/>
   </application>
 </manifest>

@@ -5,10 +5,11 @@ import android.net.Uri;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
+import org.json.*;
 import java.io.*;
 
 public class Main extends Activity {
-    TextView out; Button pick, save;
+    TextView out, chosen; Button pick, save, options, bench;
 
     static volatile boolean saving;
     final Handler ui = new Handler(Looper.getMainLooper());
@@ -19,16 +20,28 @@ public class Main extends Activity {
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(48, 32, 48, 32);
         pick = new Button(this); pick.setText("음원 선택 후 겹치기");
         save = new Button(this); save.setText("결과 음원 저장"); save.setEnabled(false);
+        options = new Button(this); options.setText("설정");
+        bench = new Button(this); bench.setText("속도 시험 (1~2분)");
+        chosen = new TextView(this); chosen.setTextSize(14);
         out = new TextView(this); out.setTextSize(15); out.setTextIsSelectable(true);
         ScrollView sv = new ScrollView(this); sv.addView(out);
-        box.addView(pick); box.addView(save); box.addView(sv); setContentView(box);
+        box.addView(chosen); box.addView(options); box.addView(pick); box.addView(save); box.addView(bench); box.addView(sv); setContentView(box);
+        bench.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            if (Work.busy) return;
+            Work.busy = true; Work.status = "속도 시험 준비 중…";
+            startForegroundService(new Intent(Main.this, Work.class).setAction("bench"));
+            show();
+        }});
+        options.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            startActivity(new Intent(Main.this, Options.class));
+        }});
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);   // 진행 알림
         pick.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1);
         }});
         save.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("audio/mp4").putExtra(Intent.EXTRA_TITLE, Work.result.getName()), 2);
+                .setType(mime(Work.result.getName())).putExtra(Intent.EXTRA_TITLE, Work.result.getName()), 2);
         }});
     }
 
@@ -38,7 +51,7 @@ public class Main extends Activity {
         if (req == 1) {
             if (Work.busy) return;
             Work.busy = true; Work.result = null; Work.status = "준비 중…";
-            startForegroundService(new Intent(this, Work.class).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            startForegroundService(new Intent(this, Work.class).putExtra("settings", settings()).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
         } else if (Work.result != null) {
             saving = true; Work.status = "저장 중…";
             final File from = Work.result;
@@ -54,6 +67,8 @@ public class Main extends Activity {
     void show() {                       // 서비스의 진행 상황을 화면에 옮김
         if (!out.getText().toString().equals(Work.status)) out.setText(Work.status);
         pick.setEnabled(!Work.busy && !saving);
+        bench.setEnabled(!Work.busy && !saving);
+        options.setEnabled(!Work.busy);                 // 처리 중인 값은 시작할 때 정해짐
         save.setEnabled(!Work.busy && !saving && Work.result != null);
     }
 
@@ -66,9 +81,22 @@ public class Main extends Activity {
                 if (Work.status.isEmpty()) Work.status = "지난 결과가 있습니다. '결과 음원 저장'을 누르세요.";
             }
         }
+        chosen.setText(summary());
         ui.post(tick);
     }
     @Override protected void onPause() { ui.removeCallbacks(tick); super.onPause(); }
+
+    String settings() { return getSharedPreferences(Options.PREFS, MODE_PRIVATE).getString(Options.KEY, ""); }
+    String summary() {
+        try {
+            JSONObject s = new JSONObject(settings());
+            return "프리셋: " + (s.getBoolean("custom") ? "커스텀 (" + s.getString("preset") + "에서 고침)" : s.getString("preset"))
+                + " · 저장 형식: " + s.getString("format");
+        } catch (JSONException e) { return "프리셋: 자연스럽게 · 저장 형식: m4a"; }      // 아직 설정을 연 적이 없음
+    }
+    static String mime(String name) {
+        return name.endsWith(".flac") ? "audio/flac" : name.endsWith(".wav") ? "audio/x-wav" : name.endsWith(".aac") ? "audio/aac" : "audio/mp4";
+    }
 
     static void copy(InputStream in, OutputStream out) throws IOException {
         try (InputStream i = in; OutputStream o = out) {

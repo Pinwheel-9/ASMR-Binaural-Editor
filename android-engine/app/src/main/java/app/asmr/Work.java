@@ -36,21 +36,23 @@ public class Work extends Service {      // 화면을 끄거나 다른 앱으로
         else startForeground(1, note("준비 중…", true));
         if (intent == null) { busy = false; stopSelf(); return START_NOT_STICKY; }
         final Uri uri = intent.getData();
+        final String settings = intent.getStringExtra("settings");
+        final boolean bench = "bench".equals(intent.getAction());
         final PowerManager.WakeLock lock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "asmr:work");
         lock.acquire(6 * 60 * 60 * 1000L);          // 화면이 꺼져도 CPU는 계속 돌게 함
         new Thread() { public void run() {
             String done;
-            try { done = process(uri); }
+            try { done = bench ? bench() : process(uri, settings); }
             catch (Throwable e) { done = "실패: " + e.getMessage(); }
             status = done; busy = false;
             lock.release();
             stopForeground(true); stopSelf();
-            notes().notify(2, note(result != null ? "완료. 눌러서 결과를 저장하세요." : "실패. 눌러서 내용을 확인하세요.", false));
+            notes().notify(2, note(done.startsWith("실패") ? "실패. 눌러서 내용을 확인하세요." : bench ? "속도 시험 완료" : "완료. 눌러서 결과를 저장하세요.", false));
         }}.start();
         return START_NOT_STICKY;
     }
 
-    String process(Uri uri) throws Exception {
+    String process(Uri uri, String settings) throws Exception {
         notes().cancel(2);
         getSharedPreferences("work", MODE_PRIVATE).edit().clear().apply();
         Main.wipe(getCacheDir());
@@ -69,12 +71,20 @@ public class Work extends Service {      // 화면을 끄거나 다른 앱으로
         say("처리 시작…");
         long t0 = SystemClock.elapsedRealtime();
         String[] made = Python.getInstance().getModule("engine").callAttr("run", src.getPath(), o.getPath(), w.getPath(),
-            getApplicationInfo().nativeLibraryDir + "/libffmpeg.so", models.getPath(), new Step()).toString().split("\n", 2);
+            getApplicationInfo().nativeLibraryDir + "/libffmpeg.so", models.getPath(), new Step(), settings, getSharedPreferences("speed", MODE_PRIVATE).getInt("threads", 4)).toString().split("\n", 2);
         src.delete();
         result = new File(made[0]);
         getSharedPreferences("work", MODE_PRIVATE).edit().putString("result", made[0]).apply();   // 앱이 꺼졌다 켜져도 저장 가능
         return "완료 (" + (SystemClock.elapsedRealtime() - t0) / 1000 + "초). '결과 음원 저장'을 누르세요.\n\n"
             + "파일 복사 " + copied + "초\n" + (made.length > 1 ? made[1] : "");
+    }
+
+    String bench() throws Exception {        // 이 폰에 맞는 동시 처리 수를 재서 기억해 둠
+        notes().cancel(2);
+        say("속도 시험 준비 중…");
+        String[] got = Python.getInstance().getModule("bench").callAttr("run", models().getPath(), new Step()).toString().split("\n", 2);
+        getSharedPreferences("speed", MODE_PRIVATE).edit().putInt("threads", Integer.parseInt(got[0])).apply();
+        return got[1];
     }
 
     File models() throws IOException {          // APK 안의 모델을 처음 한 번만 앱 저장소로 복사
