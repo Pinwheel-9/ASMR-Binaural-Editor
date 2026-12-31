@@ -83,12 +83,12 @@ def schema(text):
     labels = {k: (label, help_) for k, label, _, help_ in SPECS}
     labels.update({k: (label, FLAG_HELP.get(k, "")) for k, label, _ in FLAGS})
     flags = {k for k, _, _ in FLAGS}
-    item = lambda k: dict(key=k, label=labels[k][0], help=labels[k][1], flag=k in flags, invert=k == "trim")
+    item = lambda k: dict(key=k, label=labels[k][0], help=labels[k][1].replace("앱의 '학습' 창에서", "PC판 '학습' 창에서"), flag=k in flags, invert=k == "trim")
     groups = []
     for tab, sections in SECTIONS.items():
         parts = [dict(title=t, items=[item(k) for k in keys.split() if k in labels and k not in HIDE]) for t, keys in sections]
         parts = [p for p in parts if p["items"]]
-        if parts: groups.append(dict(title=tab, sections=parts))
+        if parts: groups.append(dict(title=tab.replace("·GPU", ""), sections=parts))
     return json.dumps(dict(
         preset=preset, format=fmt, kbps=kbps, values=own, formats=FORMATS, bitrates=KBPS,
         presets=[dict(name=n, note=PRESET_NOTES.get(n, ""), values=v) for n, v in PRESETS.items()],

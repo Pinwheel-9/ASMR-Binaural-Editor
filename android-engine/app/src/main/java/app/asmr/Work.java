@@ -59,6 +59,7 @@ public class Work extends Service {      // 화면을 끄거나 다른 앱으로
             String done;
             try { done = bench ? bench() : process(uris, settings, sample, lefts); }
             catch (Throwable e) { done = cancel ? "취소했습니다." : "실패: " + warn + e.getMessage(); }
+            for (String d : new String[]{"in", "work", "cut_in", "cut_L", "cut_R"}) Main.wipe(new File(getCacheDir(), d));   // 큰 임시 파일은 바로 지움
             status = done; busy = false;
             lock.release();
             stopForeground(true); stopSelf();
