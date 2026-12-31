@@ -1,5 +1,5 @@
 """PC판 build.py 를 그대로 부름. 말소리 인식·소리 분류는 sherpa_onnx.py 를 거쳐 안드로이드 라이브러리를 씀."""
-import contextlib, io, json, os, sys, tempfile, traceback
+import contextlib, io, json, os, sys, tempfile, time, traceback
 from pathlib import Path
 from unittest.mock import MagicMock
 for _m in ("tkinter", "tkinter.ttk", "tkinter.font", "tkinter.messagebox", "tkinter.filedialog", "tkinter.simpledialog"):
@@ -8,9 +8,18 @@ import detect, build
 
 class Log(io.StringIO):                          # '@@진행률 단계' 줄을 화면으로 보냄
     cb = None
+    def __init__(self):
+        super().__init__(); self.marks = [(time.time(), '준비(소리 풀기 등)')]     # 단계가 바뀐 시각
     def write(self, s):
-        if self.cb is not None and s.startswith('@@'): self.cb.step(s[2:].strip())
+        if s.startswith('@@'):
+            name = s[2:].strip().partition(' ')[2]
+            if name != self.marks[-1][1]: self.marks.append((time.time(), name))
+            if self.cb is not None: self.cb.step(s[2:].strip())
         return super().write(s)
+    def times(self):                             # 단계별로 걸린 시간
+        total = {}
+        for (t, name), (u, _) in zip(self.marks, self.marks[1:] + [(time.time(), '')]): total[name] = total.get(name, 0) + u - t
+        return '\n'.join(f'{n} {v:.0f}초' for n, v in total.items() if v >= 1)
 
 def run(src, out, work, ffmpeg, models, cb=None):
     os.environ['ASMR_GUI'] = '1'
@@ -34,4 +43,4 @@ def run(src, out, work, ffmpeg, models, cb=None):
         raise RuntimeError(log.getvalue()[-1500:] + '\n' + traceback.format_exc()[-1500:])
     made = sorted(Path(out).rglob('*.m4a'), key=lambda f: f.stat().st_size)
     if not made: raise RuntimeError('결과 음원이 없습니다.\n' + log.getvalue()[-2000:])
-    return str(made[-1])
+    return str(made[-1]) + '\n' + log.times()
