@@ -47,14 +47,32 @@ def _lasting(M, k):                       # k 프레임 이상 이어진 음만
     return keep & M
 
 
+def hum_mask(x, chunk=60):
+    """녹음 내내 조용할 때도 남는 작은 고정음(전원 험, 장비 잡음)의 높이. 4분보다 짧으면 판단하지 않음"""
+    n = len(x)//SR
+    mask = np.full((2, HI - LO), -np.inf); rows = []
+    for a in range(0, n - chunk//2, chunk):
+        y = np.asarray(x[a*SR:(a + chunk)*SR], np.float32)
+        rows.append([np.percentile(10*np.log10(np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(y[:, c], N)[::H*2]*W, axis=1)[:, LO-SIDE:HI+SIDE])**2 + 1e-12), 20, axis=0) for c in (0, 1)])
+    if len(rows) < 4: return mask
+    F = np.array(rows); k = np.ones(2*SIDE + 1)/(2*SIDE + 1)
+    Q = F[:, :, SIDE:-SIDE]
+    mean = np.apply_along_axis(np.convolve, 2, F, k, 'valid')
+    top = (Q >= F[:, :, SIDE-1:-SIDE-1]) & (Q >= F[:, :, SIDE+1:-SIDE+1]) & (Q - mean > 5)
+    bad = (top.sum(0) >= max(4, 0.3*len(rows))) & (np.median(Q, axis=0) < 15)
+    for c, b in zip(*np.nonzero(bad)): mask[c, max(0, b - 2):b + 3] = np.median(Q[:, c, b]) + 12     # 이 크기보다 작으면 험
+    return mask
+
 def tone_seconds(x, prom=10, k=5, chunk=60):
     """1초마다: 좌우에 같은 음이 이어지는지"""
     n = len(x)//SR
+    hum = hum_mask(x, chunk)
     def one(a):
         b = min(n, a + chunk)
         y = np.asarray(x[a*SR:b*SR + N], np.float32)
         if len(y) < N: return a, np.zeros(b - a, bool)
         (l, lv), (r, rv) = (_peaks(y[:, c], prom) for c in (0, 1))
+        l &= lv >= hum[0]; r &= rv >= hum[1]
         hit = _lasting(l & _wide(r) & (np.abs(lv - rv) < 8), k).any(1)
         out = np.zeros(b - a, bool)
         for s in range(b - a):
@@ -79,10 +97,23 @@ def _sung(vec_file, labels, sing_prob, music_prob):
     return [(2.0*i + (1 if i else 0), 2.0*i + 3) for i in np.flatnonzero((sing >= sing_prob) | (music >= music_prob))]
 
 
+def _trim(hit, s, e, win=30):
+    """음이 빽빽했던 구간(30초 중 70% 이상이 있는 곳)은 앞뒤의 듬성한 꼬리를 뗌.
+    음악이 끝난 뒤의 말소리에서도 가끔 음이 잡혀, 그대로 두면 몇 분씩 더 이어 붙음. 처음부터 듬성한 구간(작은 음악)은 그대로"""
+    part = hit[int(s):int(e + 0.999)].astype(float)
+    if len(part) <= win: return s, e
+    rate = np.convolve(part, np.ones(win)/win, 'same')
+    if rate.max() < 0.7: return s, e
+    on = np.flatnonzero((rate >= 0.5) & (part > 0))
+    a, b = int(s) + on[0] - 3, int(s) + on[-1] + 4
+    return (a if a - s >= win else s), (b if e - b >= win else e)     # 30초 넘게 남는 꼬리만 뗌
+
+
 def spans(x, vec_file=None, labels=None, join_s=20, min_hits=3, pad_s=3, bridge_s=90, sing_prob=0.2, music_prob=0.5):
     """[(시작초, 끝초)]. 음이 들린 초가 join_s 안에 min_hits 번 이상 모인 곳만(한두 번 삑 소리는 넘어감)"""
     groups = []
-    for t in np.flatnonzero(tone_seconds(x)):
+    hit = tone_seconds(x)
+    for t in np.flatnonzero(hit):
         if groups and t - groups[-1][-1] <= join_s: groups[-1].append(int(t))
         else: groups.append([int(t)])
     out = [(max(0.0, g[0] - pad_s), min(len(x)/SR, g[-1] + 1 + pad_s)) for g in groups if len(g) >= min_hits]
@@ -91,7 +122,7 @@ def spans(x, vec_file=None, labels=None, join_s=20, min_hits=3, pad_s=3, bridge_
         if bridged and s - bridged[-1][1] <= bridge_s and e - s >= 8 and bridged[-1][1] - bridged[-1][0] >= 8:
             bridged[-1] = (bridged[-1][0], e)
         else: bridged.append((s, e))
-    out = bridged
+    out = [tuple(map(float, _trim(hit, a, b))) for a, b in bridged]
     out += _sung(vec_file, labels, sing_prob, music_prob)
     merged = []
     for s, e in sorted(out):

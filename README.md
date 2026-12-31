@@ -39,24 +39,48 @@ Languages: 한국어 · English · 日本語 · 中文
 ## 할 수 있는 것
 
 - 왼쪽 장면과 오른쪽 장면 겹치기
-- [상황별 저장 형식](#format-ko), [램·저장 공간](#ram-ko), [학습 사용법](#train-ko) 안내는 아래에 있습니다
+- 겹치지 않고 원본의 좌우 소리를 그대로 둔 채 지울 부분만 빼기(음원 하나)
+- 소리가 한쪽 귀에서 중앙을 지나 반대쪽 귀로 움직이는 뇌 핥기(脳舐め) 효과
+- [프리셋](#preset-ko), [상황별 저장 형식](#format-ko), [램·저장 공간](#ram-ko), [학습 사용법](#train-ko) 안내는 아래에 있습니다
 - 말소리, 음악, 중앙에서 나는 소리 자동 제거
 - 파형을 보고 들으면서 구간 넣고 빼기
-- 프리셋 8종(자연스럽게, 수면, 깊은 수면 등)과 직접 만든 프리셋
+- 프리셋 11종(자연스럽게, 원본 템포, 수면, 뇌 핥기 등)과 직접 만든 프리셋
 - 여러 음원을 대기열에 넣고 음원마다 따로 설정
-- 좌우에 서로 다른 파일 지정
+- 좌우에 서로 다른 파일 지정, 좌우 바꾸기, 모자란 쪽을 다시 써서 채우기
 - 판정이 마음에 들지 않을 때 내 음원으로 학습
 - 음원의 말을 txt, srt 파일로 받아쓰기
-- 파일 이어 붙이기(다시 압축하지 않는 빠른 방식 포함)
+- 파일 이어 붙이기(다시 압축하지 않는 빠른 방식, 음량 맞춰 붙이기 포함)
+- 만든 결과 바로 듣기, 저장 공간 정리, 오류 보고 묶음 만들기
 - 긴 작업 데이터를 램과 하드 중 어디에 둘지, 임시 파일을 어느 드라이브에 만들지 선택
 
 말소리 인식은 일본어, 한국어, 영어, 중국어를 따로 설정하지 않고 처리합니다. 화면 언어는 Windows 언어를 따르며 `설정 > 언어`에서 바꿀 수 있습니다. 지원하지 않는 언어 환경에서는 영어로 나옵니다.
 
+<a id="preset-ko"></a>
+
+## 프리셋
+
+| 프리셋 | 특징 |
+|---|---|
+| 자연스럽게 | 기본 균형 |
+| 원래 순서 그대로 | 각 귀의 장면을 녹음 순서대로 겹침 |
+| 좌우 균형 우선 | 양쪽 귀에 비슷한 소리가 나오게 맞춤 |
+| 원본 템포 | 말·노래·중앙 소리만 지우고 미미나메와 바람을 녹음 순서대로 바로 이어 붙임 |
+| 수면 | 부드럽고 느린 핥기 위주, 작은 음량 |
+| 깊은 수면 | 아주 작은 음량, 미미후 없음 |
+| 일정하게 | 빠르기와 또렷함이 중간인 소리 위주, 미미후 없음 |
+| 자극 강하게 | 빠르고 또렷하고 밝은 소리 위주, 큰 음량, 미미후 없음 |
+| 미미후 많이 | 바람 사이 간격이 짧음 |
+| 단일 음성 잡음 제거 | 겹치지 않고 원본 좌우 소리와 순서를 유지하며 말·노래·중앙 소리·무음을 삭제(음원 하나 전용) |
+| 뇌 핥기 | 원본 순서로 이어 붙이고 소리가 양쪽 귀를 계속 왕복 |
+
+- **원본 템포:** 기존 방식의 결과가 빠르게 느껴질 때 고르세요. 음원 하나와 좌우 CV 모두 됩니다. 작은 소리와 숨은 남기고, 아무 소리도 없는 곳만 최대 5초로 줄입니다(시간은 변경 가능). 좌우 CV의 분량이 달라도 긴 쪽을 자르지 않습니다.
+- **뇌 핥기:** `뇌 핥기` 탭에서 이동 시간, 귀에 머무는 시간, 움직이는 폭과 횟수를 바꿀 수 있습니다. 다른 방식의 결과에도 켤 수 있습니다.
+
 ## 어떤 음원에 맞나
 
 - 왼쪽과 오른쪽 장면이 번갈아 나오는 바이노럴(더미헤드) 녹음용입니다.
-- 한쪽 귀만 있는 녹음은 겹칠 수 없습니다. 이때는 `좌우 CV를 따로 고르기`로 파일 두 개를 지정해 주세요.
-- 좌우를 겹치기 때문에 결과는 원본보다 짧아집니다. 보통 절반 이하이고, `길이 내역` 탭에서 어디가 빠졌는지 볼 수 있습니다.
+- 한쪽 귀만 있는 녹음은 겹칠 수 없습니다. 이때는 `좌우 CV를 따로 고르기`로 파일 두 개를 지정하거나, 겹치지 않는 `단일 음성 잡음 제거` 프리셋을 쓰세요.
+- 좌우를 겹치는 방식은 결과가 원본보다 짧아지며, 보통 절반 이하입니다. 음원 하나를 겹치지 않고 쓰는 방식(`원본 템포`, `단일 음성 잡음 제거`, `뇌 핥기`)은 주로 지운 만큼 짧아집니다. 어디가 빠졌는지는 `길이 내역` 탭에서 볼 수 있습니다.
 - 이어폰이나 헤드폰으로 듣는 것을 전제로 합니다.
 
 | 구분 | 형식 |
@@ -121,13 +145,13 @@ Languages: 한국어 · English · 日本語 · 中文
 
 - Windows의 PC 보호 창이 뜨면, 이 저장소의 Releases에서 받은 파일이 맞는지 확인한 뒤 `추가 정보 > 실행`을 누릅니다.
 - NVIDIA GPU를 쓰려면 프로그램을 닫고 `Install_GPU.bat`을 한 번 실행합니다. 몇 GB를 더 받습니다.
-- 업데이트는 `update`가 붙은 파일로만 하세요. 자세한 방법은 [주의 사항](#주의-사항)에 있습니다.
+- 1.0.1 이상은 프로그램을 켤 때 새 버전이 있으면 업데이트할지 묻습니다. 직접 업데이트할 때는 `update`가 붙은 파일로만 하세요. 자세한 방법은 [주의 사항](#주의-사항)에 있습니다.
 - 삭제는 프로그램 폴더를 지우면 됩니다. 결과 음원이 있는 `out` 폴더는 먼저 옮겨 두세요.
 
 ## 사용법
 
 1. `파일 추가`로 음원이나 영상을 넣습니다.
-2. `미리듣기`로 먼저 만들어 확인하고, 괜찮으면 `전체`를 골라 `시작`합니다.
+2. `미리듣기`로 먼저 만들어 확인하고, 괜찮으면 `전체`를 골라 `시작`합니다. 만든 음원은 `결과 듣기`로 바로 들을 수 있습니다.
 3. 고칠 부분은 `검토` 탭에서 바꾸고 다시 `시작`합니다.
 
 자세한 내용은 [USAGE.ko.txt](docs/USAGE.ko.txt)에 있습니다.
@@ -279,6 +303,12 @@ GPU는 없어도 됩니다. AMD, Intel 그래픽카드에서는 CPU로 분석합
 **처음 분석이 오래 걸려요.**<br>
 첫 분석은 원래 느립니다. 분석 결과를 저장해 두고 다음에 다시 씁니다.
 
+**결과의 템포가 빨라서 듣기 힘들어요.**<br>
+`원본 템포` 프리셋을 써 보세요. 녹음 순서대로 이어 붙이고, 원본의 크기 변화를 그대로 둡니다.
+
+**저장 공간을 비우고 싶어요.**<br>
+`파일 > 저장 공간 정리`에서 분석 기록, 듣기 조각, 중단된 작업의 임시 파일을 지울 수 있습니다. 원본, 완성한 음성, 설정과 학습 결과는 지우지 않습니다.
+
 **남겨야 할 소리가 지워졌어요.**<br>
 `검토` 탭에서 그 구간을 포함으로 바꾸고 다시 `시작`하세요. 자주 그러면 `학습` 메뉴를 써 보세요.
 
@@ -286,7 +316,7 @@ GPU는 없어도 됩니다. AMD, Intel 그래픽카드에서는 CPU로 분석합
 `app\logs` 폴더에서 `error_`로 시작하는 파일을 확인하세요. 파일을 받다가 끊긴 경우에는 bat 파일을 다시 실행하면 됩니다.
 
 **버그는 어디에 알리나요?**<br>
-[Issues](../../issues)에 Windows 버전, 프로그램 버전, 어떤 작업을 했는지 적어 주세요. 로그를 첨부할 때는 파일 이름과 폴더 경로를 먼저 확인하고, 음원 파일은 올리지 마세요.
+[Issues](../../issues)에 Windows 버전, 프로그램 버전, 어떤 작업을 했는지 적어 주세요. 로그를 첨부할 때는 파일 이름과 폴더 경로를 먼저 확인하고, 음원 파일은 올리지 마세요. `파일 > 오류 보고 묶음 만들기`를 쓰면 최근 로그와 실행 기록이 zip 하나로 묶입니다. 음원은 들어가지 않고 사용자 폴더 이름은 가려지지만, 음원 파일 이름은 그대로 남습니다.
 
 ## 주의 사항
 
@@ -350,24 +380,48 @@ The audio in the screenshots is a synthetic test sound made for illustration.
 ## What it does
 
 - Layers left-ear and right-ear scenes
-- See below for [output formats](#format-en), [RAM and disk space](#ram-en) and [training](#train-en)
+- Can instead keep the original left/right sound and only cut unwanted parts, with no layering (single source)
+- Adds brain licking (脳舐め): the sound travels from one ear through the center to the other
+- See below for [presets](#preset-en), [output formats](#format-en), [RAM and disk space](#ram-en) and [training](#train-en)
 - Removes speech, music and center sounds automatically
 - Lets you include or exclude ranges while listening with a waveform view
-- Has 8 presets (Natural, Sleep, Deep sleep and others), plus your own
+- Has 11 presets (Natural, Original tempo, Sleep, Brain licking and others), plus your own
 - Processes a queue of files, each with its own settings
-- Can use a different file for each ear
+- Can use a different file for each ear, swap sides, and reuse audio to fill the shorter side
 - Can be trained on your own audio when you disagree with a verdict
 - Transcribes speech to txt and srt files
-- Joins files, including a fast mode without re-encoding
+- Joins files, including a fast mode without re-encoding and a matched-volume mode
+- Plays the result right away, frees up storage and creates error report bundles
 - Lets you keep long working data in RAM or on disk, and choose the drive for temporary files
 
 Speech recognition handles Japanese, Korean, English and Chinese without any setting. The UI follows the Windows language and can be changed in `Settings > Language`. Other system languages see English.
 
+<a id="preset-en"></a>
+
+## Presets
+
+| Preset | What it does |
+|---|---|
+| Natural | Default balance |
+| Original order | Layers each ear's scenes in recording order |
+| Balanced L/R | Matches similar sounds on both ears |
+| Original tempo | Removes only talking, songs and center sounds, and joins ear licking and blows directly in recording order |
+| Sleep | Mostly soft, slow licking at a lower volume |
+| Deep sleep | Very quiet, no ear blows |
+| Steady | Mostly medium speed and sharpness, no ear blows |
+| Intense | Mostly fast, sharp, bright sounds, louder, no ear blows |
+| More ear blows | Shorter gaps between ear blows |
+| Single-voice noise removal | No layering: keeps the original left/right sound and order, and removes talking, songs, center sounds and silence (single source only) |
+| Brain licking | Joins in the original order while the sound keeps travelling between both ears |
+
+- **Original tempo:** choose this if layered results feel too fast. It works with a single file and with two CVs. Quiet sounds and breaths are kept, and only completely silent stretches are shortened, to 5 s at most (adjustable). With two CVs of different length, the longer side is not cut.
+- **Brain licking:** the `Brain licking` tab sets travel time, time at each ear, movement width and number of moves. It can also be turned on for other modes.
+
 ## What audio works
 
 - Binaural (dummy head) recordings where left and right scenes alternate.
-- A recording with only one ear cannot be layered. Use `Separate L/R CVs` with two files instead.
-- Because the two sides are layered, the result is shorter than the source, usually half or less. The `Length breakdown` tab shows what was removed.
+- A recording with only one ear cannot be layered. Use `Separate L/R CVs` with two files, or the `Single-voice noise removal` preset, which does not layer.
+- When the two sides are layered, the result is shorter than the source, usually half or less. Modes that use one source without layering (`Original tempo`, `Single-voice noise removal`, `Brain licking`) get shorter mainly by what is removed. The `Length breakdown` tab shows what was removed.
 - Meant for earphones or headphones.
 
 | Type | Formats |
@@ -432,13 +486,13 @@ The first run looks for what it needs. **Anything already present is used as it 
 
 - If "Windows protected your PC" appears, make sure the file came from this repository's Releases, then choose `More info > Run anyway`.
 - To use an NVIDIA GPU, close the program and run `Install_GPU.bat` once. It downloads several more GB.
-- Update only with the `update` file. See [Cautions](#cautions) for the steps.
+- From 1.0.1, the app asks to update on launch when a new version is available. To update by hand, use only the `update` file. See [Cautions](#cautions) for the steps.
 - To uninstall, delete the program folder. Move the `out` folder with your results first.
 
 ## Usage
 
 1. Add audio or video files with `Add Files`.
-2. Make a `Preview` first, then choose `All` and press `Start`.
+2. Make a `Preview` first, then choose `All` and press `Start`. `Play result` plays the finished audio right away.
 3. Fix ranges on the `Review` tab and press `Start` again.
 
 See [USAGE.txt](docs/USAGE.txt) for details.
@@ -590,6 +644,12 @@ Analysis and editing run on your PC. The internet is used to download required f
 **The first analysis is slow.**<br>
 That is expected. The analysis is saved and reused next time.
 
+**The result feels too fast.**<br>
+Try the `Original tempo` preset. It joins in recording order and keeps the original loudness changes.
+
+**How do I free up disk space?**<br>
+`File > Free up storage` deletes analysis records, playback clips and temporary files left by interrupted runs. Originals, finished audio, settings and training results are not deleted.
+
 **A sound I wanted was removed.**<br>
 Include that range on the `Review` tab and press `Start` again. If it keeps happening, try the `Training` menu.
 
@@ -597,7 +657,7 @@ Include that range on the `Review` tab and press `Start` again. If it keeps happ
 Check the file starting with `error_` in the `app\logs` folder. If a download was interrupted, run the bat file again.
 
 **Where do I report a bug?**<br>
-Open an [issue](../../issues) with your Windows version, program version and what you did. Check file names and folder paths before attaching logs, and do not upload audio files.
+Open an [issue](../../issues) with your Windows version, program version and what you did. Check file names and folder paths before attaching logs, and do not upload audio files. `File > Create error report bundle` puts recent logs and run records into one zip. It contains no audio and hides your user folder name, but audio file names remain.
 
 ## Cautions
 

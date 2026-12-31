@@ -8,6 +8,7 @@ echo Close the editor before continuing.
 pause
 
 set M=sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+if exist "models\g.tar.bz2" if exist "models\%M%" rmdir /s /q "models\%M%"
 if not exist "models\%M%\model.onnx" (
     echo Downloading the GPU speech model, about 1 GB
     if not exist models mkdir models

@@ -23,15 +23,32 @@ Results are saved to out\audio. Records are in out\<source name>, and the analys
 | Steady | Middle tempo and sharpness only |
 | Intense | Faster, sharper, brighter, louder |
 | More ear blows | Shorter gaps between blows |
+| Single-voice noise removal | Keeps the original left/right sound and order; removes only speech, singing and center sounds (brain licking, kisses). Single-source items only. It does not play one side only |
+| Brain licking | Same, with the sound moving back and forth between the ears |
 
 Tempo and style conditions are ranks within the same recording. A recording with little variation
 will sound similar across presets; volume and peak limit still differ.
 If too little audio matches, the range is widened (see "minimum share" in the settings).
 
 Built-in presets cannot be renamed or deleted. You can add, export and import your own.
+The last two can also be chosen for items with separate L/R CVs (the two files are then layered). To also remove hand and breathing sounds, turn on 'Keep only ear licking'.
 
 ■ Two separate voices
 Use the left and right CV boxes to send one file to each ear. The longer side is trimmed.
+These settings are on the Separate CVs · Fill tab and stay when you change presets.
+- Reuse the shorter side to match the longer one: its own audio is added again from a point that joins smoothly.
+  The crossfade length is adjustable. This also works for single-file items.
+- Side swaps: at evenly spaced points the sound fades out and fades in on the other ear.
+  The fade time is adjustable.
+
+■ Alternate original (single source)
+Without layering, the kept parts use their original sound. With original order on, only removed scenes are cut; with it off, left and right scenes are joined in turn. If one side has more, some scenes are mirrored.
+Pauses and ear blows go where the side changes.
+
+■ Brain licking (脳舐め)
+Turn it on in the left/right layering tab. The sound travels from one ear through the center to the other.
+You can set travel time, time at each ear (0 = never stops), timing variation, time at center,
+movement width and number of moves.
 
 ■ RAM and storage
 Settings > RAM and storage
@@ -44,6 +61,21 @@ After Start, the estimate appears on the Progress tab; if it looks too large you
 File > join files concatenates two or more files in name order. No speech removal is applied.
 - Fast join: joins without re-encoding. Extension, codec, sample rate and channels must match; no silence trimming or fades (FLAC is re-packed losslessly).
 - Normal join: trims silence, adds fades and re-encodes to the selected output format.
+- Join with matched volume: measures each file, matches them to the median level, then joins them the normal way. Each file changes by 12 dB at most and is never raised into clipping.
+
+■ Original tempo preset
+Removes only talking, songs and center sounds (brain licking, kisses), and joins ear licking and blows directly in recording order. No silence is inserted. Works with a single file and with two CVs.
+- Ear blows are not moved; they stay where they were recorded. With two CVs they stay in that CV's ear.
+- Breaths and quiet sounds are kept when licking resumes within the "join licks across gaps" limit. Lower that value to remove more.
+- Cuts are made between strokes: a removed section is widened by up to 1.5 s to reach a lull.
+- Clear center sounds (brain licking, kisses) are removed however short; uncertain ones under 3 s are kept. Sudden loudness jumps are not softened.
+- A stretch with no sound at all is cut down to "Original tempo: longest silence to keep" (5 s by default).
+- With two CVs of different length nothing is cut, so only the longer side is heard at the end. Turn on reusing audio to repeat the shorter side.
+
+■ Play result, free up storage, error report
+- [Play result] on the output folder row: opens the selected item's result in your default player, or the last rendered result if that item has none.
+- File > Free up storage: deletes the analysis records, review playback clips and leftover temporary files you choose. Source audio, finished audio, settings and training results are kept.
+- File > Create error report bundle: packs recent logs and run records into one zip. Audio is not included and your user folder name is hidden; audio file names are kept.
 
 ■ GPU (NVIDIA only)
 Run Install_GPU.bat once. Removed ranges may differ slightly from CPU results.

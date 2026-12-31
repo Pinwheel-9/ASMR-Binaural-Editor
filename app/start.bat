@@ -57,6 +57,8 @@ where ffmpeg >nul 2>nul || (echo ffmpeg check failed & pause & exit /b 1)
 "%PY%" -c "import numpy, sherpa_onnx" 2>nul || "%PY%" -m pip install numpy==2.1.3 sherpa_onnx==2.0.4
 "%PY%" -c "import numpy, sherpa_onnx" || (echo Could not install the required Python packages. Check your internet connection. & pause & exit /b 1)
 set M=sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+rem redo if the last unpack was interrupted (archive still there)
+if exist "models\m.tar.bz2" if exist "models\%M%" rmdir /s /q "models\%M%"
 if not exist "models\%M%\model.int8.onnx" (
     echo Downloading the speech recognition model, first run only...
     if not exist models mkdir models
@@ -65,6 +67,8 @@ if not exist "models\%M%\model.int8.onnx" (
     del models\m.tar.bz2
 )
 set T=sherpa-onnx-ced-mini-audio-tagging-2024-04-19
+rem redo if the last unpack was interrupted (archive still there)
+if exist "models\t.tar.bz2" if exist "models\%T%" rmdir /s /q "models\%T%"
 if not exist "models\%T%\model.int8.onnx" (
     echo Downloading the audio classification model, first run only...
     call "%~dp0setup_tools.bat" download "https://github.com/k2-fsa/sherpa-onnx/releases/download/audio-tagging-models/%T%.tar.bz2" "%~dp0models\t.tar.bz2" bec8bfa0af2c20ec3a9e7c6dd6c92d0fb6e96d6b25370ebe7a48e7283a60a02c || (pause & exit /b 1)

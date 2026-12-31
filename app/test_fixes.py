@@ -240,4 +240,150 @@ def cs_(secs, ch, t): return dict(sc_(secs, ch, t), audio=clicky(secs, ch))
 mix, rows_, _ = build.arrange_ears([cs_(20, 0, 0)], [cs_(16, 1, 30), cs_(20, 1, 80)], [], dict(Q, ear_rest_s=1.5, scene_fade_s=1.0, keep_order=True), even=False)
 check('끝에서 조금만 남는 장면은 뺌', np.abs(mix[int(16.5*SR):, 1]).max() < 0.02 and len([r for r in rows_ if r[0] == 'R']) == 1, f'{len(rows_)}행')
 
+
+# v1.0.3: 모자란 쪽 다시 쓰기 · 원본 번갈아 · 좌우 바꿈 · 뇌 핥기
+P3 = dict(build.D, pair_window=3, pair_stay=3)
+def pc(side, secs, t):
+    v = noise(secs, *((0.1, 0.001) if side == 'L' else (0.001, 0.1)))
+    return dict(audio=v, side=side, t=t, uid=object(), cuts=[])
+S = [[pc('L', 30, 0), pc('L', 30, 40)], [pc('R', 12, 80)]]
+build.fill_short(S, P3)
+lap = max(float(P3['xfade_s']), float(P3['fill_xfade_s']))        # 겹쳐 이으며 줄어드는 길이까지 셈
+tot = [sum(len(p['audio'])/SR - (lap if p.get('loop') else 0) for p in v) for v in S]
+check('짧은 쪽을 긴 쪽 길이에 맞춤', abs(tot[0] - tot[1]) <= 8, f'{tot}')
+j_ = build.join_scenes([dict(audio=p['audio'], t=p['t'], flip=False, members=[(p, 0.0)]) for p in S[1]], dict(P3, xfade_s=0.3, fill_xfade_s=2))
+check('이어 붙인 뒤에도 길이가 맞음', abs(len(j_['audio'])/SR - tot[0]) <= 8, f"{len(j_['audio'])/SR:.1f}s / {tot[0]:.1f}s")
+check('다시 쓴 조각은 같은 귀', all(p['side'] == 'R' for p in S[1]))
+P4 = dict(P3, min_scene_s=15, ear_rest_s=1.5, scene_fade_s=2, blow_after_s=0, blow_first_s=0, keep_order=True)
+blows = [(5.0, noise(3, 0.2, 0.002))]
+mix, placed, spots = build.alternate_original([pc('L', 60, 0)], [pc('R', 60, 70)], P4, blows)
+check('원본 번갈아에 미미후가 들어감', len(spots) == 1, f'{len(spots)}')
+check('원본 번갈아에 쉬는 시간이 들어감', len(mix) > 123*SR, f'{len(mix)/SR:.1f}s')
+m = noise(30, 0.1, 0.001); w = m.copy()
+build.swap_sides(w, 1, 2); c = len(w)//2
+check('바꾸는 지점에서 작아짐', np.abs(w[c-10:c+10]).max() < 0.02)
+check('바꾼 뒤 좌우가 뒤바뀜', np.array_equal(w[c+3*SR:], m[c+3*SR:, ::-1]))
+w = m.copy(); P5 = dict(P3, brain_on=True, brain_move_s=5, brain_hold_s=0)
+build.brain_lick(w, P5)
+at = lambda s: build.detect.db(w[int(s*SR):int((s+0.2)*SR)])
+check('뇌 핥기: 처음은 왼쪽', at(0)[0] - at(0)[1] > 20)
+check('뇌 핥기: 가운데를 지남', abs(at(2.4)[0] - at(2.4)[1]) < 2)
+check('뇌 핥기: 반대쪽 귀에 닿음', at(4.9)[1] - at(4.9)[0] > 20)
+w = m.copy(); build.brain_lick(w, dict(P5, brain_width=50))
+check('폭 50%면 가운데까지 갔다가 돌아옴', abs(at(2.4)[0] - at(2.4)[1]) < 2 and at(4.9)[0] - at(4.9)[1] > 20)
+def fs_(secs, t, **k):
+    v = noise(secs, 0.1, 0.001); return dict(audio=v, t=float(t), flip=False, members=[(dict(audio=v, side='L', **k), 0.0)])
+for f_ in (2, 4):
+    j_ = build.join_scenes([fs_(20, 0), fs_(20, 100, loop=True)], dict(P3, xfade_s=0.3, fill_xfade_s=f_))
+    check(f'장면을 이을 때도 다시 쓴 조각은 {f_}초 겹침', abs(len(j_['audio'])/SR - (40 - f_)) < 0.05, f"{len(j_['audio'])/SR:.2f}s")
+j_ = build.join_scenes([fs_(20, 0), fs_(20, 100)], dict(P3, xfade_s=0.3, fill_xfade_s=2))
+check('다시 쓰지 않은 장면은 그대로', abs(len(j_['audio'])/SR - 39.7) < 0.05, f"{len(j_['audio'])/SR:.2f}s")
+def end_left(fill, lim=5):              # 긴 쪽에 틈이 앞부분에만 있을 때, 왼쪽 마지막 소리가 끝에서 몇 초 앞인지
+    a_ = pc('L', 100, 0); a_['audio'][20*SR:22*SR] = 0
+    P5 = dict(P3, quiet_edges=True, quiet_in_max_s=lim, fill_short=fill, keep_order=True, ear_rest_s=1.5, min_scene_s=0, scene_fade_s=2)
+    m_, _, _ = build.arrange_ears([a_], [pc('R', 60, 200)], [], P5, even=False)
+    on_ = np.nonzero(np.abs(m_[:, 0]) > 0.02)[0]
+    return (len(m_) - on_[-1])/SR
+check('채우기를 켜면 끝에서 멀리 되돌아가 자르지 않음', end_left(True) < 5, f'{end_left(True):.1f}s')
+check('채우기를 꺼도 끝에서 멀리 되돌아가 자르지 않음', end_left(False) < 5, f'{end_left(False):.1f}s')
+check('틈 찾는 한도 0이면 예전처럼 틈까지 되돌아감', end_left(False, 0) > 30, f'{end_left(False, 0):.1f}s')
+def last_wait(second):           # 오른쪽이 다 나간 뒤 왼쪽 마지막 장면: 왼쪽 장면 사이가 몇 초 비는지
+    P6 = dict(P3, keep_order=True, ear_rest_s=1.5, scene_fade_s=5, min_scene_s=0, seam_guard_s=15, lick_only=False, rest_jitter_s=0)
+    q = lambda side, secs, t: dict(pc(side, secs, t), t_end=t + secs)
+    m_, rows6, _ = build.arrange_ears([q('L', 100, 0), q('L', second, 300)], [q('R', 80, 500), q('R', 130, 700)], [], P6, even=False)
+    on6 = [s for e, q, s, d in rows6 if e == 'L']
+    return on6[1] - 100.0
+for sec_, what in ((105, '끝이 오른쪽 끝보다 조금 앞'), (120, '끝이 잘려 나감')):
+    check(f'들리지 않는 끝 때문에 마지막 장면을 늦추지 않음({what})', last_wait(sec_) <= 1.6, f'{last_wait(sec_):.1f}s')
+def mid_wait(cap):               # 곡 중간: 간격을 맞추려면 8초 넘게 늦춰야 할 때 왼쪽이 가장 길게 비는 시간
+    P7 = dict(P3, keep_order=True, ear_rest_s=1.5, scene_fade_s=5, min_scene_s=0, seam_guard_s=15, lick_only=False, rest_jitter_s=0)
+    if cap is not None: P7['guard_wait_s'] = cap
+    q = lambda side, secs, t: dict(pc(side, secs, t), t_end=t + secs)
+    _, rows7, _ = build.arrange_ears([q('L', 60, 0), q('L', 95, 200), q('L', 50, 400)], [q('R', 150, 600), q('R', 200, 900)], [], P7, even=False)
+    l = sorted((s, s + d) for e, _, s, d in rows7 if e == 'L')
+    return max(b[0] - a[1] for a, b in zip(l, l[1:]))
+check('곡 중간에서도 한쪽 귀를 오래 비우지 않음', mid_wait(None) <= 4.5, f'{mid_wait(None):.1f}s')
+check('(대조) 한도를 13초로 두면 예전처럼 길게 빔', mid_wait(13) > 8, f'{mid_wait(13):.1f}s')
+def tp(side, secs, t):            # 원본 시각까지 있는 시험 조각
+    d = pc(side, secs, t); d.update(t_end=t + secs, s0=0, e0=len(d['audio'])); return d
+g8 = build.split_scenes([tp('L', 100, 50)], 2)
+a8, b8 = g8[0][0], g8[1][0]
+check('장면을 나눈 조각의 원본 끝 시각·범위', abs(a8['t_end'] - b8['t']) < 0.1 and abs(b8['t_end'] - 150) < 0.1 and a8['e0'] == b8['s0'], f"{a8['t_end']:.1f} / {b8['t']:.1f}")
+P9 = dict(P3, fill_short=True, rest_s=3, scene_s=25, min_scene_s=0, rest_jitter_s=0)
+S9 = [[tp('L', 25, t) for t in (100, 200, 300, 400, 500, 600)], [tp('R', 25, t) for t in (0, 350)]]
+build.fill_short(S9, P9)
+_, rows9, _ = build.arrange_rests(S9[0], S9[1], [], [], P9)
+order9 = [q['t'] for side, q, at, n in sorted(rows9, key=lambda r: r[2]) if side == 'L']
+check('채우기 + 양쪽이 같이 쉬기: 긴 쪽 순서가 섞이지 않음', order9 == sorted(order9), f'{[int(v) for v in order9]}')
+S10 = [[tp('L', 300, 0)], [tp('R', 46, 500)]]
+build.fill_short(S10, dict(P3, fill_short=True))
+starts10 = [round(q['t'] - 500) for q in S10[1][1:]]
+check('같은 조각을 다시 쓸 때 시작 위치를 바꿈', len(set(starts10)) >= 3, f'{starts10}')
+def op(side, secs, t):            # 원본 소리 모드 시험 조각
+    d = tp(side, secs, t); d['base'] = int(t*SR); d['s0'] = d['base']; d['e0'] = d['s0'] + len(d['audio']); return d
+seq11 = [op('L', 60, t) for t in (0, 100, 200, 300, 400)] + [op('R', 30, 500)]
+u11, moved11 = build.mirror_balance(seq11, P3)
+tot11 = {s: sum(len(q['audio']) for q in u11 if q['side'] == s)/SR for s in 'LR'}
+check('원본 소리: 반대쪽으로 뒤집어 분량 맞춤', abs(tot11['L'] - tot11['R']) <= 20, f"{tot11['L']:.0f} / {tot11['R']:.0f}")
+check('원본 소리: 순서는 그대로', [q['t'] for q in u11] == sorted(q['t'] for q in u11))
+blow11 = (150.0, noise(2, 0.05, 0.05))
+m11, placed11, spots11 = build.original_order(u11, P3, [blow11])
+order11 = [q['t'] for side, q, at in sorted(placed11, key=lambda v: v[2])]
+check('원본 소리 + 원래 순서: 번갈아 모으지 않음', order11 == sorted(order11), f'{[int(v) for v in order11]}')
+before11 = sum(len(q['audio']) for q in u11 if q['t'] < 150)/SR
+check('미미후는 원래 자리', len(spots11) == 1 and abs(spots11[0][0]/SR - before11) < 10, f'{spots11[0][0]/SR:.0f} / {before11:.0f}')
+quiet11 = [s for s in range(0, len(m11) - SR, SR) if min(np.abs(m11[s:s+SR]).max(0)) == 0]
+check('원본 소리: 양쪽 귀 소리를 지우지 않음', not quiet11, f'{len(quiet11)}초')
+whole12 = op('B', 100, 0); whole12['audio'][:, 1] *= 0.1          # 좌우 따로 녹음(통째 조각), 왼쪽이 큼
+u12, moved12 = build.mirror_balance(build.label_both([whole12]), P3)
+tot12 = {s: sum(len(q['audio']) for q in u12 if q['side'] == s)/SR for s in 'LR'}
+check('원본 소리: 좌우 따로 녹음도 버리지 않고 분량 맞춤', abs(sum(tot12.values()) - 100) < 1 and abs(tot12['L'] - tot12['R']) <= 25 and moved12, f"{tot12['L']:.0f} / {tot12['R']:.0f}")
+check('좌우 바꿈 구간 판정', [build.swapped_at(t, 300, 2) for t in (0, 99, 100, 199, 200, 299)] == [False, False, True, True, False, False])
+import gui
+check('기본 프리셋은 핥기만 남기기 값을 정함', all(v.get('lick_only') == (n != '단일 음성 잡음 제거') for n, v in gui.PRESETS.items()))
+with tempfile.TemporaryDirectory() as t13:          # 조각 폴더: 번호 순서, 사본은 한 번만
+    for n_, body in (('1', b'a'), ('2', b'b'), ('10', b'c'), ('10 (1)', b'c')): (Path(t13)/f'{n_}.wav').write_bytes(body)
+    files13 = build.inputs(t13)[0]
+    check('조각 폴더는 번호 순서', [f.stem for f in files13] == ['1', '2', '10 (1)', '10'], f'{[f.stem for f in files13]}')
+    check('내용이 같은 파일은 한 번만', [f.stem for f in build.drop_same(files13)] == ['1', '2', '10 (1)'])
+    broken = Path(t13)/'broken.m4a'; broken.write_bytes(b'x')
+    r13 = subprocess.run([sys.executable, str(Path(sys.argv[1])/'build.py'), '--concat', str(broken), str(broken), '--out', str(Path(t13)/'out')],
+                         capture_output=True, encoding='utf-8', errors='replace', env=dict(__import__('os').environ, ASMR_GUI='1', PYTHONIOENCODING='utf-8'))
+    check('깨진 파일은 파일 이름으로 알림', r13.returncode and 'Traceback' not in r13.stderr and '소리를 읽지 못했습니다: broken.m4a' in r13.stderr, r13.stderr[-200:])
+P14 = dict(P, quiet_edges=True)
+def ear14(secs, side):            # 2초마다 조용한 틈이 있는 한쪽 귀 소리
+    v = noise(secs, *((0.1, 0.0) if side == 0 else (0.0, 0.1)))
+    for i in range(0, len(v), 2*SR): v[i:i+SR//4] = 0
+    return v
+for quiet14 in (True, False):
+    L14, R14 = ear14(30, 0), ear14(60, 1)
+    l14, r14, n14, _ = build.cut_longer(L14, R14, [[1, 50*SR]], dict(P14, quiet_edges=quiet14))
+    mix14 = l14[:n14] + r14[:n14]
+    silent14 = max((0.05*(j - i) for i, j in detect.runs(build.frames(mix14).max(1) < -50)), default=0)
+    check(f'긴 핥기까지 늘릴 때 양쪽이 비지 않음(틈에서 자르기 {quiet14})', n14 == 50*SR and silent14 < 1, f'{n14/SR:.1f}s 무음 {silent14:.1f}s')
+l15, r15, n15, _ = build.cut_longer(ear14(30, 0), ear14(60, 1), [], P14)
+check('긴 핥기가 없으면 짧은 쪽에 맞춤', abs(n15/SR - 30) < 0.1, f'{n15/SR:.1f}s')
+def why(total, duo=False, mono=False):     # 만들 소리가 없을 때의 안내
+    import io, contextlib
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try: build.stop_empty(total, duo, mono)
+        except SystemExit as e: return out.getvalue() + str(e)
+check('모노 음원 하나는 모노라고 알림', '모노' in why(dict(L=0, R=0), mono=True) and '프리셋' not in why(dict(L=0, R=0), mono=True))
+check('남은 소리가 없으면 프리셋을 권하지 않음', '프리셋' not in why(dict(L=0, R=0)) and '겹칠' not in why(dict(L=0, R=0)))
+check('한쪽에 몰린 음원 하나에만 프리셋을 권함', '프리셋' in why(dict(L=10, R=0)) and '프리셋' not in why(dict(L=10, R=0), duo=True))
+# 한쪽이 많으면 옮기기: 긴 장면밖에 없어도 나눠서 옮김
+def big16(side, secs, t):
+    v = licks(secs, 'LR'.index(side))
+    q = dict(audio=v, side=side, t=float(t), t_end=t + secs, uid=object(), s0=0, e0=len(v), base=0, cuts=[], long=False)
+    return dict(audio=v, t=float(t), members=[(q, 0)], flip=False)
+for a16, b16 in ((150, 50), (200, 0)):
+    S16 = [[big16('L', a16, 0)], [big16('R', b16, 300)] if b16 else []]
+    build.even_scenes(S16, 0.0, build.D)
+    got16 = [sum(len(v['audio']) for v in s)/SR for s in S16]
+    check(f'긴 장면은 나눠서 반대쪽으로({a16}/{b16})', abs(got16[0] - got16[1]) < 15, f'{[round(x) for x in got16]}')
+import music
+hit = np.r_[np.ones(900), np.tile([1, 0, 0], 100), np.zeros(100)].astype(bool)     # 음악 15분 뒤 말소리에서 가끔 잡힘
+check('음악의 듬성한 꼬리는 뗌', music._trim(hit, 0, 1200)[0] == 0 and 890 <= music._trim(hit, 0, 1200)[1] <= 925, f'{music._trim(hit, 0, 1200)}')
+check('처음부터 듬성한 작은 음악은 그대로', music._trim(np.tile([1, 0, 0], 100).astype(bool), 0, 300) == (0, 300))
 print('모두 통과' if ok else '실패 있음'); sys.exit(0 if ok else 1)

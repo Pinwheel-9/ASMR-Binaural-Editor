@@ -117,6 +117,9 @@ def _fill(template, values):
     return SLOT.sub(one, template)
 
 
+MOVED = re.compile(r"(?<=[LR]→[LR])(, )")
+
+
 @functools.lru_cache(maxsize=8192)
 def tr(text):
     if text == "모르겠음":                   # 저장값은 그대로, 보이는 이름만 바꿈
@@ -133,6 +136,9 @@ def tr(text):
         return text[:start] + tr(core) + text[start + len(core):]
     if len(core) > 2 and core[0] == core[-1] == "'" and core[1:-1] in _exact:
         return f"'{_exact[core[1:-1]]}'"
+    items = MOVED.split(text)                # 옮긴 장면 목록은 항목마다 따로(틀이 여러 항목을 한꺼번에 삼킴)
+    if len(items) > 1:
+        return "".join(p if i % 2 else tr(p) for i, p in enumerate(items))
     for _, rx, value in _patterns:
         m = rx.fullmatch(text)
         if m:

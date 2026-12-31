@@ -43,6 +43,13 @@ def asr_dir(model_dir, gpu):      # GPU는 원본(fp32) 모델, CPU는 int8 모�
                    key=lambda d: ('int8' in d.name) == gpu)
     return found[0] if found else None
 
+def native(p):                    # sherpa-onnx(C++)는 윈도우에서 한글 등이 섞인 경로를 못 열어서 상대 경로로 넘김
+    p = str(p)
+    if os.name != 'nt' or p.isascii(): return p
+    try: r = os.path.relpath(p)
+    except ValueError: return p   # 다른 드라이브
+    return r if r.isascii() else p
+
 def tagger_for(model_dir, threads, device, top_k=10):
     import sherpa_onnx
     d = next(Path(model_dir).glob('sherpa-onnx-ced-*'), None)
@@ -50,8 +57,8 @@ def tagger_for(model_dir, threads, device, top_k=10):
     # 소리 분류는 GPU를 켜도 항상 CPU용(int8) 모델: 학습한 핥기 판정(wave_model.npz)이 이 값이 기준이라 다른 모델을 쓰면 판정이 달라짐
     m, device = d / 'model.int8.onnx', 'cpu'
     return sherpa_onnx.AudioTagging(sherpa_onnx.AudioTaggingConfig(
-        model=sherpa_onnx.AudioTaggingModelConfig(ced=str(m), num_threads=threads, provider=device),
-        labels=str(d / 'class_labels_indices.csv'), top_k=top_k))
+        model=sherpa_onnx.AudioTaggingModelConfig(ced=native(m), num_threads=threads, provider=device),
+        labels=native(d / 'class_labels_indices.csv'), top_k=top_k))
 
 def probe_gpu(model_dir):         # 별도 프로세스에서 실행: GPU로 실제 계산이 되는지
     rec = load_asr(model_dir, 1, 'cuda')
@@ -112,7 +119,7 @@ def load_asr(model_dir, threads, device=None):
     d = asr_dir(model_dir, device == 'cuda')
     if d is None: raise SystemExit('음성 인식 모델이 없습니다. ASMR Binaural Editor.bat 으로 실행해 주세요.')
     return sherpa_onnx.OfflineRecognizer.from_sense_voice(
-        model=str(d / ('model.onnx' if device == 'cuda' else 'model.int8.onnx')), tokens=str(d / 'tokens.txt'),
+        model=native(d / ('model.onnx' if device == 'cuda' else 'model.int8.onnx')), tokens=native(d / 'tokens.txt'),
         num_threads=1, language='ja', use_itn=False, provider=device)
 
 def recognize(rec, seg):
@@ -397,7 +404,7 @@ def main():
     ap.add_argument('--each', action='store_true')
     ap.add_argument('--time-limit', type=float, default=0)
     a = ap.parse_args()
-    P = json.loads(Path(a.params).read_text('utf-8'))
+    P = json.loads(Path(a.params).read_text('utf-8-sig'))
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     jobs = []
     for i in (Path(v).resolve() for v in a.inputs):

@@ -59,7 +59,7 @@ def cut(spans, a, b):
     return [v for s, e in spans for v in ((s, min(e, a)), (max(s, b), e)) if v[1] - v[0] > 0.05]
 
 
-def covered(spans, a, b):          # [a,b] 가운데 spans 에 든 비율
+def covered(spans, a, b):          # [a,b] 중앙 spans 에 든 비율
     return sum(max(0.0, min(e, b) - max(s, a)) for s, e in join(spans)) / max(b - a, 1e-9)
 
 

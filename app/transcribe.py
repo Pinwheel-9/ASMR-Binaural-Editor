@@ -18,7 +18,7 @@ GAPS = re.compile(f'(?<=[{CJK}]) +(?=[{CJK}0-9])|(?<=[0-9]) +(?=[{CJK}])')
 
 def load_params():
     try:
-        saved = json.loads((HERE / 'params.json').read_text('utf-8'))
+        saved = json.loads((HERE / 'params.json').read_text('utf-8-sig'))
     except (OSError, ValueError):
         saved = {}
     return dict(dict(threads=4, silence_db=-50, use_gpu=True), **saved)
@@ -227,7 +227,7 @@ def main():
         sys.exit('모델이 없습니다. ASMR Binaural Editor.bat 을 한 번 실행해 받은 뒤 다시 해 주세요.')
     import sherpa_onnx
     rec = sherpa_onnx.OfflineRecognizer.from_sense_voice(
-        model=str(model / ('model.onnx' if device == 'cuda' else 'model.int8.onnx')), tokens=str(model / 'tokens.txt'),
+        model=detect.native(model / ('model.onnx' if device == 'cuda' else 'model.int8.onnx')), tokens=detect.native(model / 'tokens.txt'),
         num_threads=1, language='auto', use_itn=False, provider=device)
     failed = 0
     with ThreadPoolExecutor(detect.workers(P)) as pool:

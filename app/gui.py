@@ -1,7 +1,7 @@
 import array, csv, hashlib, json, math, os, platform, re, shutil, subprocess, sys, tempfile, threading, time, traceback, wave
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
-import space
+import extras, space
 import dpi, ear_ranges, i18n, learn_ui, migrate, review, updater
 from dpi import dp
 
@@ -11,7 +11,7 @@ try:
 except ImportError:
     DND_FILES, BASE = None, tk.Tk
 
-VERSION = "1.0.2"                      # 창 제목과 로그에 표시. 새로 배포할 때 올림
+VERSION = "1.0.3"                      # 창 제목과 로그에 표시. 새로 배포할 때 올림
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
 
 
@@ -51,7 +51,8 @@ FIELDS = {
   ("bright_lo", "높은 소리 순위: 이 이상", 0, "높은 소리가 섞인 비율입니다. 높일수록 선명한 곳을 고릅니다. 0이면 끕니다."),
   ("bright_hi", "높은 소리 순위: 이 이하", 100, "낮출수록 먹먹하고 낮은 소리를 고릅니다. 100이면 끕니다."),
   ("pick_min", "방식 조건을 써도 적어도 남길 분량(%)", 30, "위 순위 조건에 맞는 곳이 이보다 적으면 범위를 조금씩 넓힙니다. 크게 하면 결과가 길어지고 조건은 느슨해집니다."),
-  ("keep_quiet_max_s", "남길 조용한 구간의 최대 길이(초)", 60, "'조용한 부분 그대로 틀기'에서 핥기 사이의 조용한 곳이 이보다 길면 남기지 않습니다.")
+  ("keep_quiet_max_s", "남길 조용한 구간의 최대 길이(초)", 60, "'조용한 부분 그대로 틀기'에서 핥기 사이의 조용한 곳이 이보다 길면 남기지 않습니다."),
+  ("flow_gap_s", "원본 템포: 남길 무음 최대 길이(초)", 5, "'원본 템포로 이어 붙이기'에서 아무 소리도 없는 곳이 이보다 길면 이 길이까지만 남깁니다.")
  ],
  "지울 소리": [
   ("music_edge_min", "음악을 앞뒤 몇 분에서만 찾기", 0, "5면 처음 5분과 끝 5분에서만 음악을 찾아 지우고, 중간 부분은 음악 때문에 지우지 않습니다. 중간에 음악이 있는 작품이면 남습니다. 0이면 전체에서 찾습니다."),
@@ -75,6 +76,19 @@ FIELDS = {
   ("pair_window", "순서를 바꿔 고를 수 있는 범위(개)", 3, "다음에 붙일 소리를 앞의 몇 조각 중에서 고를지 정합니다. 크게 하면 왼쪽·오른쪽의 크기와 빠르기가 더 비슷해지고, 순서는 더 섞입니다. 0이면 조각을 잘라서 길이를 맞춥니다."),
   ("pair_stay", "원래 순서를 지키려는 정도", 3, "크게 하면 순서를 덜 건너뜁니다. 작게 하면 순서보다 좌우가 비슷한 것을 우선합니다."),
   ("seam_guard_s", "좌우가 동시에 끊기지 않게(초)", 3.0, "한쪽 귀가 끊긴 뒤 이 시간 안에는 반대쪽 귀가 끊기지 않게 합니다. 귀마다 따로 쉴 때는 이 간격이 최소 장면 길이보다 먼저라서, 지킬 수 없으면 쉬지 않고 더 이어 갑니다. 0이면 신경 쓰지 않습니다."),
+ ],
+ "뇌 핥기": [
+  ("brain_move_s", "한쪽 귀에서 반대쪽까지(초)", 5, "소리가 한쪽 귀에서 중앙을 지나 반대쪽 귀까지 가는 시간입니다. 작을수록 빠르게 움직입니다."),
+  ("brain_hold_s", "귀에 머무는 시간(초)", 10, "양쪽 끝(귀)에 도착해 다음에 움직이기 전까지 머무는 시간입니다. 0이면 멈추지 않고 계속 왕복합니다."),
+  ("brain_jitter_s", "시간 흔들기(±초)", 0, "가는 시간과 머무는 시간을 매번 이 범위에서 다르게 합니다. '간격 뽑기 번호'가 같으면 다시 만들어도 같습니다. 0이면 끕니다."),
+  ("brain_center_s", "중앙에 머무는 시간(초)", 0, "중앙(머릿속)를 지날 때 이만큼 멈춥니다. 0이면 그대로 지나갑니다."),
+  ("brain_width", "움직이는 폭(%)", 100, "100이면 반대쪽 귀까지, 50이면 중앙까지만 갔다가 돌아옵니다."),
+  ("brain_count", "움직이는 횟수", 0, "0이면 끝까지 반복합니다. 숫자를 넣으면 결과 길이를 똑같이 나눈 곳에서 그 횟수만큼만 움직이고, '귀에 머무는 시간'은 쓰지 않습니다.")
+ ],
+ "좌우 CV·채우기": [
+  ("swap_count", "좌우 바꾸는 횟수", 0, "좌우 CV를 따로 고른 항목에만 씁니다. 결과 길이를 똑같이 나눈 곳에서 왼쪽과 오른쪽 귀를 바꿉니다. 1이면 중앙에서 한 번(2구간), 2이면 33%씩 3구간입니다. 0이면 끕니다."),
+  ("swap_fade_s", "바꿀 때 작아지고 커지는 시간(초)", 5, "좌우를 바꾸는 곳에서 서서히 작아진 뒤 반대쪽 귀에서 서서히 커지는 시간입니다. 중앙을 지나지 않습니다."),
+  ("fill_xfade_s", "다시 쓴 곳을 겹쳐 잇는 시간(초)", 2, "모자란 쪽을 다시 쓸 때 앞 소리의 끝과 다시 붙인 소리의 시작을 이만큼 포갭니다. 0이면 '자르기·잇기' 탭의 방식대로 잇습니다.")
  ],
  "장면 사이 쉼": [
   ("ear_rest_s", "귀마다 장면 뒤에 쉬는 시간(초)", 0, "한쪽 귀의 장면이 끝나면 그 귀만 이만큼 쉬고 다음 장면으로 갑니다. 반대쪽 귀는 그대로 이어집니다. 0이면 끕니다. 미미후는 쉬는 귀에 들어갑니다."),
@@ -134,12 +148,16 @@ FOLDED = {"pre_s", "tail_s", "speech_merge_gap_s", "min_keep_s", "zone_prob", "z
 FOLD_NOTE = "만들어지는 소리에는 평소 영향이 없습니다. 일부는 '검토' 목록에만 영향을 주며, 바꾸면 다시 분석합니다."
 # 탭 안의 소제목 묶음 (접어 둔 설정은 따로)
 SECTIONS = {
- "남길 소리": (("핥는 소리 고르기", "lick_only wave_on"), ("핥기 장면", "lick_join_s min_lick_s"), ("핥는 빠르기", "rate_max rate_min"),
+ "남길 소리": (("원본 템포", "keep_flow flow_gap_s"), ("핥는 소리 고르기", "lick_only wave_on"), ("핥기 장면", "lick_join_s min_lick_s"), ("핥는 빠르기", "rate_max rate_min"),
             ("핥는 방식 (순위 0~100)", "tempo_lo tempo_hi sharp_lo sharp_hi long_lo long_hi bright_lo bright_hi pick_min"),
             ("조용한 부분", "keep_quiet keep_quiet_max_s")),
  "지울 소리": (("노래·배경음악", "music_on music_edge_min"), ("말소리", "tag_prob min_chars"),
             ("양쪽에 똑같이 나는 소리", "drop_center drop_center_min_s"), ("키스·숨소리", "quiet_db quiet_min_s center_db")),
- "좌우 겹치기": (("겹치는 순서", "keep_order pair_unit_s pair_window pair_stay seam_guard_s"), ("좌우 분량", "trim")),
+ "좌우 겹치기": (("원본 소리", "lick_alternate"),
+              ("겹치는 순서", "keep_order pair_unit_s pair_window pair_stay seam_guard_s"),
+             ("좌우 분량", "trim")),
+ "뇌 핥기": (("뇌 핥기(좌우로 움직이기)", "brain_on brain_move_s brain_hold_s brain_jitter_s brain_center_s brain_width brain_count"),),
+ "좌우 CV·채우기": (("좌우 바꾸기", "swap_count swap_fade_s"), ("부족한 분량 재활용", "fill_short fill_xfade_s")),
  "장면 사이 쉼": (("귀마다 따로 쉬기", "ear_rest_s rest_jitter_s scene_fade_s min_scene_s min_scene_jitter_s"), ("양쪽이 같이 쉬기", "rest_s scene_s")),
  "자르기·잇기": (("원본을 자를 때", "keep_long_s head_drop_s"), ("자르는 위치", "quiet_edges quiet_edge_db quiet_edge_max_s quiet_in_max_s"),
             ("이어 붙이는 방법", "xfade_s seam_fade_s seam_match_db")),
@@ -151,6 +169,10 @@ SECTIONS = {
 }
 LINE, OFF_BG, DIM, SUB = "#DDE2E9", "#EDEFF2", "#9AA3AF", "#5B6572"
 FLAG_HELP = {
+"keep_flow": "말·노래·중앙 소리(뇌 핥기·키스)처럼 지울 소리만 빼고, 남은 소리를 녹음 순서대로 바로 이어 붙입니다. 빈 자리에 무음을 넣지 않고, 짧은 핥기와 핥기 사이의 숨도 살립니다.",
+ "lick_alternate": "음원 하나일 때만 씁니다. 좌우를 겹치지 않고, 남긴 구간을 원본 소리 그대로(반대쪽 귀 포함) 씁니다. '원래 순서 그대로 겹치기'가 켜져 있으면 원본 순서에서 지울 장면만 빼고 미미후는 원래 자리에 둡니다. 끄면 왼쪽 장면과 오른쪽 장면을 번갈아 붙입니다. '한쪽이 많으면 반대쪽 귀로 옮기기'를 켜면 적은 쪽과 파형이 비슷한 장면의 좌우를 뒤집어 분량을 맞춥니다.",
+ "brain_on": "뇌 핥기(脳舐め): 소리가 한쪽 귀에서 중앙을 지나 반대쪽 귀로 움직이게 만듭니다. 좌우 겹치기, 좌우 CV, 원본 번갈아 어디에서나 쓸 수 있습니다. 녹음에 원래 있던 중앙 소리를 지우는 설정과는 별개입니다.",
+ "fill_short": "한쪽 분량이 모자라면 그쪽 소리를 잘 이어지는 곳부터 다시 붙여 긴 쪽 길이에 맞춥니다. 켜면 반대쪽 귀로 옮기지 않습니다.",
  "lick_only": "귀 핥는 소리가 나는 부분만 결과에 넣고, 손 만지는 소리·숨소리·말은 뺍니다. 좌우 CV를 따로 고른 항목에도 파일마다 적용됩니다.",
  "music_on": "노래나 배경음악(아주 작은 것 포함)이 들리는 곳은 핥는 소리가 있어도 버립니다. 잘못 지운 곳은 '검토'에서 포함으로 바꾸면 됩니다.",
  "wave_on": "앱의 '학습' 창에서 직접 듣고 답해 학습시킨 자료로, 미미나메인지와 어느 귀에서 나는지를 판단합니다. 학습으로 답을 반영할수록 판단이 달라집니다. 끄면 소리 크기와 톡톡거림 규칙만 씁니다.",
@@ -178,14 +200,19 @@ PRESET_COMMON = dict(**EDGES, **SHARED,     # 예전에 만든 프리셋에도 �
                      rate_min="0", rate_max="0", rest_s="0", scene_s="25",
                      tempo_lo="0", tempo_hi="100", sharp_lo="0", sharp_hi="100", long_lo="0", long_hi="100",
                      bright_lo="0", bright_hi="100", pick_min="30",
-                     ear_rest_s="0", scene_fade_s="5", min_scene_s="200", min_scene_jitter_s="100", pair_unit_s="0", rest_jitter_s="0", keep_quiet=False)
-PRESET_BUILTIN = dict(quiet_edges=True)      # 기본 제공 셋에만
+                     ear_rest_s="0", scene_fade_s="5", min_scene_s="200", min_scene_jitter_s="100", pair_unit_s="0", rest_jitter_s="0", keep_quiet=False,
+                     lick_alternate=False, brain_on=False, brain_move_s="5", brain_hold_s="10",
+                     brain_jitter_s="0", brain_center_s="0", brain_width="100", brain_count="0",
+                     keep_flow=False, flow_gap_s="5")
+PRESET_BUILTIN = dict(quiet_edges=True, lick_only=True)      # 기본 제공 셋에만
 _BASE = dict(keep_order=False, pair_window="3", pair_stay="3", **{**PRESET_COMMON, "ear_rest_s": "1.5", "keep_quiet": True},
              **PRESET_BUILTIN)
 PRESETS = {n: {**_BASE, **v} for n, v in (
     ("자연스럽게", {}),
     ("원래 순서 그대로", dict(keep_order=True)),
     ("좌우 균형 우선", dict(pair_window="4", pair_stay="0", ear_rest_s="0", xfade_s="2", pair_unit_s="15", blow_after_s="0")),
+    ("원본 템포", dict(keep_order=True, lick_alternate=True, keep_flow=True, quiet_edges=False, keep_quiet=False,
+                     min_lick_s="0", ear_rest_s="0", blow_after_s="0", min_scene_s="0", min_scene_jitter_s="0")),
     ("수면", dict(keep_order=True, ceiling="-8.0",
                          out_gain_db="-3",
                          blow_gap_min_s="20", blow_gap_max_s="35", blow_gain_db="-6",
@@ -198,18 +225,29 @@ PRESETS = {n: {**_BASE, **v} for n, v in (
     ("자극 강하게", dict(pair_window="6", pair_stay="1", ceiling="-1.5", out_gain_db="2",
                           blow_on=False, tempo_lo="55", sharp_lo="60", bright_lo="55", pick_min="25")),
     ("미미후 많이", dict(blow_gap_min_s="4", blow_gap_max_s="8", blow_after_s="0",
-                       min_scene_s="0", min_scene_jitter_s="0")))}
+                       min_scene_s="0", min_scene_jitter_s="0")),
+    ("단일 음성 잡음 제거", dict(keep_order=True, lick_alternate=True, lick_only=False)),
+    ("뇌 핥기", dict(keep_order=True, lick_alternate=True, lick_only=True, brain_on=True, brain_hold_s="0", ear_rest_s="0")))}
 DEFAULT_PRESET = next(iter(PRESETS))      # 처음 켤 때 고르는 프리셋
+SOLO_PRESET = "단일 음성 잡음 제거"        # 음원 하나 전용: 좌우 CV 항목에는 못 씀
 RENAMED = {"자연스럽게 (기본)": "자연스럽게", "잠자기 (포근하게)": "수면", "깊은 잠 (아주 조용히)": "깊은 수면",
-           "작업용 (일정하게)": "일정하게", "또렷하게 (자극 강하게)": "자극 강하게", "미미후 듬뿍": "미미후 많이"}   # v1.6.0
-PRESET_NOTES = {"미미후 많이": "바람이 들어갈 자리를 많이 만들려고 최소 장면 길이를 0초로 둡니다. 늘리면 미미후가 줄어듭니다.",
+           "작업용 (일정하게)": "일정하게", "또렷하게 (자극 강하게)": "자극 강하게", "미미후 듬뿍": "미미후 많이",
+           "원본 좌우 번갈아": "단일 음성 잡음 제거"}
+# 프리셋에서 '좌우 CV·채우기' 탭의 설정으로 옮긴 것 → 그 프리셋을 쓰던 항목의 새 바탕(값은 항목에 그대로 남음)
+MOVED = {"좌우 CV 바꾸기": "자연스럽게", "짧은 쪽 채우기": "원래 순서 그대로"}
+PRESET_NOTES = {"원본 템포": "말·노래·중앙 소리(뇌 핥기·키스)만 지우고 미미나메와 바람을 녹음 순서대로 바로 이어 붙입니다. 음원 하나와 좌우 CV 모두 됩니다.",
+                "단일 음성 잡음 제거": "녹음된 좌우 소리를 그대로 두고, 말·노래·중앙 소리(뇌 핥기·키스)·무음 구간만 지워 원래 순서로 잇습니다. 음원이 하나인 항목에만 쓸 수 있습니다. 한쪽만 소리 나게 만드는 기능은 아니며, 한쪽이 많으면 일부 장면의 좌우를 뒤집어 맞춥니다. 손·숨소리까지 지우려면 '미미나메(귀 핥기)만 남기기'를 켜세요.",
+                "뇌 핥기": "음원 하나를 원본 순서로 이어 붙이고, 소리가 양쪽 귀를 계속 왕복합니다(5초). 좌우 CV 항목에서는 두 음원을 겹친 결과가 왕복합니다.",
+                "미미후 많이": "바람이 들어갈 자리를 많이 만들려고 최소 장면 길이를 0초로 둡니다. 늘리면 미미후가 줄어듭니다.",
                 "좌우 균형 우선": "같은 때 양쪽 귀에 크기·빠르기·음색이 비슷한 파형이 나오게 맞춥니다. 느리고 부드러운 것부터 흐르며, 귀마다 따로 쉬지 않습니다."}
 PRESET_KEYS = ("keep_order", "trim", "pair_window", "pair_stay", "pair_unit_s", *PRESET_COMMON, *PRESET_BUILTIN)
-PRESET_BOOLS = ("keep_order", "trim", "quiet_edges", "blow_on", "keep_quiet")
+PRESET_BOOLS = ("keep_order", "trim", "quiet_edges", "blow_on", "keep_quiet", "lick_alternate", "brain_on", "lick_only", "keep_flow")
 
 def clean_presets(data):               # 파일에서 읽은 것 중 쓸 수 있는 값만
     out = {}
     for name, values in data.items():
+        if name in MOVED and ("swap_count" in values or "fill_short" in values):
+            continue                   # 예전 버전이 적어 둔 기본 프리셋: 이제는 탭의 설정
         good = {}
         for k, v in values.items():
             if k in PRESET_BOOLS and isinstance(v, bool):
@@ -238,6 +276,10 @@ def merge_presets(*sources):           # 기본 제공 셋이 항상 먼저, 그
 
 
 FLAGS = [("blow_on", "미미후(귀에 바람 불기) 넣기", True),
+         ("lick_alternate", "겹치지 않고 원본 좌우 소리 그대로", False),
+         ("brain_on", "뇌 핥기(좌우로 움직이기) 적용", False),
+         ("keep_flow", "원본 템포로 이어 붙이기", False),
+         ("fill_short", "부족한 분량 재활용", False),
          ("blow_left_first", "첫 바람을 왼쪽 귀에서 시작", True),
          ("keep_order", "원래 순서 그대로 겹치기", False), ("trim", "한쪽이 많으면 반대쪽 귀로 옮기기", False),
          ("match_level", "좌우 CV 평균 음량 맞추기 (좌우 CV를 따로 골랐을 때)", True),
@@ -254,6 +296,8 @@ FLAGS = [("blow_on", "미미후(귀에 바람 불기) 넣기", True),
 CONCAT_HELP = ("빠른 이어 붙이기: 다시 압축하지 않고 그대로 붙입니다. 훨씬 빠르고 음질이 그대로지만, 앞뒤 무음 자르기와 이음새 페이드는 하지 않고 "
                "저장 형식도 원본을 따릅니다(영상은 소리만). 파일의 확장자·코덱·샘플레이트·채널이 서로 같아야 합니다.\n\n"
                "일반 이어 붙이기: 무음 자르기와 페이드를 적용해 고른 저장 형식으로 다시 압축합니다. 형식이 서로 달라도 됩니다.")
+LEVEL_HELP = "음량 맞춰 이어 붙이기: 파일마다 음량을 재서 비슷하게 맞춘 뒤 일반 방식으로 붙입니다. 파일당 최대 12dB까지만 바꿉니다."
+LEVEL_BUTTON = ("음량 맞춰 이어 붙이기", "level")
 CONCAT_MIXED = "빠른 이어 붙이기는 확장자가 같은 파일끼리만 됩니다. 고른 파일은 확장자가 서로 달라 일반 방식으로만 붙일 수 있습니다."
 CHOICES = [("format", "저장 형식", {"ogg": "ogg", "m4a": "m4a", "mp3": "mp3", "aac": "aac", "opus": "opus", "wav": "wav", "flac": "flac"}),
            ("kbps", "비트레이트 (ogg·m4a)", {"원본과 같게": "source", "320kbps": "320", "256kbps": "256", "192kbps": "192"})]
@@ -269,7 +313,7 @@ EXT = {e[1:] for e in MEDIA[0][1].split()}    # 대기열에 넣을 수 있는 �
 JOB_VALUES = tuple(k for k, *_ in SPECS if k not in ("threads", "sample_s"))
 JOB_FLAGS = tuple(k for k, *_ in FLAGS if k not in ("use_gpu", "split"))
 TOP_FLAGS = ("center_remove", "drop_center", "blow_on", "blow_left_first", "lick_only", "quiet_edges", "wave_on",
-             "music_on", "keep_quiet")           # params.json 맨 위에 적는 켜고 끄기
+             "music_on", "keep_quiet", "lick_alternate", "brain_on", "fill_short", "keep_flow")           # params.json 맨 위에 적는 켜고 끄기
 
 
 def same_value(a, b):
@@ -313,7 +357,25 @@ def write_json(path, data, indent=2):   # 다 쓴 뒤에 바꿔치기: 쓰다가
     os.replace(path + ".tmp", path)
 
 
-def fit(text, width, font):            # 칸보다 긴 이름은 가운데를 줄여 앞뒤(번호·확장자)가 보이게
+def wrap2(text, width, font):       # 칸보다 길면 두 줄로(띄어쓰기 우선), 둘째 줄도 넘치면 중앙을 줄임
+    text = i18n.tr(text)
+    if font.measure(text) <= width:
+        return [text]
+    cut = len(text)
+    while cut > 1 and font.measure(text[:cut]) > width:
+        cut -= 1
+    space = text.rfind(" ", 0, cut + 1)
+    if space > 0 and font.measure(text[space + 1:]) <= width:
+        cut = space
+    return [text[:cut].strip(), fit(text[cut:].strip(), width, font)]
+
+
+def centered(lines, font):          # 표의 여러 줄 글은 왼쪽으로 붙으므로 앞을 띄워 줄마다 중앙에 맞춤
+    widest, space = max(map(font.measure, lines)), max(1, font.measure(" "))
+    return "\n".join(" " * round((widest - font.measure(v)) / 2 / space) + v for v in lines)
+
+
+def fit(text, width, font):            # 칸보다 긴 이름은 중앙을 줄여 앞뒤(번호·확장자)가 보이게
     text = i18n.tr(text)
     if font.measure(text) <= width:
         return text
@@ -484,6 +546,7 @@ class App(BASE):
         self.flags = {k: tk.BooleanVar(value=d) for k, _, d in FLAGS}
         self.choices = {k: S(value=next(iter(o))) for k, _, o in CHOICES}
         self.loaded, self.proc, self.photo, self.segs = {}, None, None, {}
+        self.saved = self.last_file = ""
         self.updating, self.restart = False, False
         self.play_vol, self.playing, self.player = tk.DoubleVar(value=100), False, None
         self.jobs, self.keys, self.view = [], {}, None        # 대기열, 항목별 구간 이름, 보고 있는 항목
@@ -492,6 +555,7 @@ class App(BASE):
         self.base_preset = DEFAULT_PRESET      # 지금 화면 값의 바탕이 된 프리셋
         self.ready, self.filling, self.apply_wait = False, False, False
         self.states_wait, self.shown_reason, self.save_wait = False, {}, None
+        self.painting = False
         self.refresh_wait = None
         self._build()
         self.started, self.stage = 0, ""
@@ -743,7 +807,8 @@ class App(BASE):
         self._style()
         menu = tk.Menu(self)
         for title, items in (("파일", (("나뉘어진 파일 추가", self.pick_parts), ("파일 이어 붙이기", self.run_concat), ("저장 폴더 열기", self.open_out),
-                                      ("음성 폴더 열기", self.open_audio), ("로그 폴더 열기", self.open_logs))),
+                                      ("음성 폴더 열기", self.open_audio), ("로그 폴더 열기", self.open_logs),
+                                      ("저장 공간 정리", self.clean_storage), ("오류 보고 묶음 만들기", self.make_report))),
                              ("설정", (("설정 저장", self.save_clicked), ("설정 불러오기", self.open_preset),
                                       ("다른 이름으로 저장", self.save_as), ("기본값으로", self.reset),
                                       ("램·저장 공간", self.storage_dialog))),
@@ -847,6 +912,7 @@ class App(BASE):
             for w in (name, entry):
                 self.drop_on(w, self.out)
         ttk.Button(top, text="폴더", command=lambda: self.pick(self.out, "d")).pack(side="left", padx=2)
+        ttk.Button(top, text="결과 듣기", command=self.play_result).pack(side="left", padx=2)
 
         save = ttk.Frame(head); save.pack(fill="x", padx=14, pady=4)
         boxes = {}
@@ -891,7 +957,8 @@ class App(BASE):
         for t, cmd in (("추가", self.preset_add), ("이름 변경", self.preset_rename), ("삭제", self.preset_delete),
                        ("내보내기", self.preset_export), ("가져오기", self.preset_import)):
             ttk.Button(row, text=t, width=0, command=cmd).pack(side="left", padx=2)
-        preset_note = ttk.Label(head, wraplength=760, justify="left", foreground="#555555")
+        preset_note = ttk.Label(head, width=1, justify="left", foreground="#555555")
+        preset_note.bind("<Configure>", lambda e: preset_note.configure(wraplength=max(1, e.width - 4)))   # 창 너비를 따라 줄바꿈
         preset_row = row                     # note_text 가 읽는 이름은 아래(note)에서 다시 쓰지 않는 것으로
         def note_text(*_):                   # 설명이 있는 프리셋을 골랐을 때만 프리셋 줄 아래에 보임
             text = PRESET_NOTES.get(self.preset_name.get(), "")
@@ -922,19 +989,23 @@ class App(BASE):
 
         strip = self.strip = tk.Frame(main, bg=BG, height=30); strip.pack(fill="x", padx=14, pady=(8, 0))
         nb = self.nb = ttk.Notebook(main, style="Bare.TNotebook"); nb.pack(fill="both", expand=True, padx=14, pady=(2, 8))
-        self.tabs = []
-        def tab(name):
+        self.tabs, self.tab_group, self.last_tab, self.shown_group = [], {}, {}, None
+        self.groups = {}              # 묶음 단추: 누르면 그 묶음의 탭만 보임
+        for g in ("분석", "설정"):
+            b = self.groups[g] = tk.Label(strip, text=g, padx=12, pady=4, cursor="hand2", highlightthickness=1)
+            b.bind("<Button-1>", lambda e, g=g: self.open_group(g))
+        def tab(name, group="설정"):
             f = ttk.Frame(nb, padding=10); nb.add(f, text=name)
             t = tk.Label(strip, text=name, padx=7, pady=4, cursor="hand2", highlightthickness=1)
-            t.bind("<Button-1>", lambda e, f=f: (nb.select(f), f.focus_set()))
-            self.tabs.append((t, f)); return f
+            t.bind("<Button-1>", lambda e, f=f: self.open_tab(f))
+            self.tabs.append((t, f)); self.tab_group[str(f)] = group; return f
         strip.bind("<Configure>", lambda e: self._flow_tabs(e.width))
         nb.bind("<<NotebookTabChanged>>", lambda e: self._mark_tab())
 
-        self.log_tab = f = tab("진행 상황")
+        self.log_tab = f = tab("진행 상황", "분석")
         self.log = tk.Text(f, relief="flat"); self.log.pack(fill="both", expand=True)
 
-        f = self.review_tab = tab("검토")
+        f = self.review_tab = tab("검토", "분석")
         note = ttk.Label(f, justify="left", text="행을 누르면 재생 · 더블클릭이나 Enter: 포함/미포함 바꾸기 · Delete: 미포함 · "
                          "Shift/Ctrl 로 여러 행 고르기 · 오른쪽 클릭: 판정 바꾸기 · 바꾼 내용은 [시작]을 눌러야 결과에 반영됩니다.")
         note.pack(fill="x")
@@ -1045,7 +1116,7 @@ class App(BASE):
         self.wave.pack(side="bottom", fill="x")
         table.pack(fill="both", expand=True, pady=6)
 
-        f = tab("길이 내역")
+        f = tab("길이 내역", "분석")
         self.wrap_note = ttk.Label(f, justify="left", text="마지막으로 만들 때 어느 단계에서 얼마나 빠졌는지입니다. 대기열에서 고른 항목의 것을 보여 줍니다.")
         self.wrap_note.pack(anchor="w")
         box = ttk.Frame(f); box.pack(fill="both", expand=True, pady=6)
@@ -1060,19 +1131,20 @@ class App(BASE):
         self.len_tree.configure(xscrollcommand=xbar.set); xbar.pack(side="bottom", fill="x")
         bar.pack(side="right", fill="y"); self.len_tree.pack(side="left", fill="both", expand=True)
 
-        f = tab("장면 지도")
+        f = tab("장면 지도", "분석")
         ttk.Label(f, text="파랑: 왼쪽 귀 / 주황: 오른쪽 귀 / 회색: 지운 부분").pack(anchor="w")
         self.map = tk.Canvas(f, bg=BG, highlightthickness=0); self.map.pack(fill="both", expand=True, pady=(8, 0))
         self.shots = []
         self.map.bind("<Configure>", lambda e: self.after_resize("map", self.draw_map))
 
         self.rows, self.scrollers = {}, []     # 설정 이름 → (입력 칸, 이름 글자, 설명 글자, 원래 설명)
-        self.settings_tabs, self.built = {}, None     # 설정 탭 → (이름, 항목, 내용 틀). 보고 있는 탭만 만듦
+        self.settings_tabs, self.built = {}, {}     # 설정 탭 → (이름, 항목, 내용 틀). 보고 있는 탭만 만듦
         for name, fields in FIELDS.items():
             frame = tab(name)
             self.settings_tabs[str(frame)] = (name, fields, self.scroll_tab(frame))
         nb.bind("<<NotebookTabChanged>>", lambda e: self.show_settings(), add="+")
-        for var in (*self.flags.values(), self.vals["blow_after_s"], self.vals["pair_stay"], self.vals["rest_s"]):
+        for var in (*self.flags.values(), self.vals["blow_after_s"], self.vals["pair_stay"], self.vals["rest_s"],
+                    self.vals["swap_count"], self.vals["brain_count"]):
             var.trace_add("write", lambda *_: self.states_later())
         for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.bind_all(event, self.on_wheel, add="+")
@@ -1080,14 +1152,15 @@ class App(BASE):
 
         f = tab("구간 직접 지정")
         self.seg_title = i18n.Var()
-        ttk.Label(f, textvariable=self.seg_title, foreground=BLUE).pack(anchor="w")
-        ttk.Label(f, text="예: 1:02-1:05, 4:14.2-4:15.7 (쉼표로 여러 개)").pack(anchor="w")
-        ttk.Label(f, text="귀 직접 지정: 이 시간대는 어느 쪽이 미미나메인지", foreground=BLUE).pack(anchor="w", pady=(8, 0))
+        head = ttk.Frame(f); head.pack(fill="x")     # 제목과 예시를 한 줄에 (낮은 화면에서 아래 칸이 사라지지 않게)
+        ttk.Label(head, text="예: 1:02-1:05, 4:14.2-4:15.7 (쉼표로 여러 개)").pack(side="right")
+        ttk.Label(head, textvariable=self.seg_title, foreground=BLUE).pack(side="left")
+        ttk.Label(f, text="귀 직접 지정: 이 시간대는 어느 쪽이 미미나메인지", foreground=BLUE).pack(anchor="w", pady=(4, 0))
         ttk.Label(f, text="한 줄에 하나씩. 예: 0:00-2:35 R · 2분 35초 ~ 5분 왼쪽 · 13:31 ~ 끝까지 오른쪽 · 5:00-5:20 둘 다 (원본 그대로)").pack(anchor="w")
-        self.segs["ear_segments"] = tk.Text(f, height=4, relief="solid", bd=1); self.segs["ear_segments"].pack(fill="x", padx=4)
+        self.segs["ear_segments"] = tk.Text(f, height=2, relief="solid", bd=1); self.segs["ear_segments"].pack(fill="both", expand=True, padx=4)   # 창이 낮으면 이 칸부터 줄임
         for i, (key, label) in enumerate(k for k in SEG_KEYS if k[0] != "ear_segments"):
             if i % 2 == 0:
-                pair = ttk.Frame(f); pair.pack(fill="x", pady=(8, 0))
+                pair = ttk.Frame(f); pair.pack(fill="x", pady=(4, 0))
             col = ttk.Frame(pair); col.pack(side="left", fill="x", expand=True, padx=4)
             ttk.Label(col, text=label).pack(anchor="w")
             self.segs[key] = tk.Text(col, height=2, width=30, relief="solid", bd=1); self.segs[key].pack(fill="x")
@@ -1097,39 +1170,61 @@ class App(BASE):
 
     def show_settings(self):               # 설정 표는 열린 탭 것만 둠(창 요소가 많으면 창 이동이 느려짐)
         current = self.nb.select()
-        if current == self.built:
-            return
+        self.build_settings(current)
+        for tab in [t for t in self.built if t != current]:
+            for w in self.settings_tabs[tab][2].winfo_children():
+                w.destroy()
+            for key in self.built.pop(tab):
+                self.rows.pop(key, None); self.shown_reason.pop(key, None)
+
+    def rewrap(self, widget):              # 설명 글의 줄바꿈 폭과 스크롤 안쪽 폭을 지금 크기에 맞춤
+        if widget in self.scrollers and widget.winfo_width() > 1:
+            widget.itemconfigure("all", width=widget.winfo_width())
+        if hasattr(widget, "rewrap") and widget.winfo_width() > 1:
+            widget.rewrap(widget.winfo_width())
+        for child in widget.winfo_children():
+            self.rewrap(child)
+
+    def settle(self, work):                # 설정 영역의 그리기를 멈춘 채 만들고 배치까지 끝낸 뒤 한 번에 보여 줌
+        if self.painting:
+            return work()
         release = self.hold_paint()
         try:
-            self.build_settings(current)
+            work()
+            for _ in range(3):             # 폭 → 줄바꿈 → 높이 순서로 자리가 잡힘
+                self.update_idletasks()
+                if self.nb.select():
+                    self.rewrap(self.nametowidget(self.nb.select()))
         finally:
             release()
 
-    def hold_paint(self):                  # 윈도우: 줄이 하나씩 생기는 것이 보이지 않게 그리기를 잠깐 멈춤
-        if not sys.platform.startswith("win") or not self.page.winfo_ismapped():
+    def hold_paint(self):                  # 윈도우 전용. 창 전체가 아니라 설정 영역만
+        if not sys.platform.startswith("win") or not self.nb.winfo_ismapped():
             return lambda: None
         import ctypes
-        user32, hwnd = ctypes.windll.user32, self.page.winfo_id()
+        user32, hwnd = ctypes.windll.user32, self.nb.winfo_id()
+        self.painting = True
         user32.SendMessageW(hwnd, 0x000B, 0, 0)                    # WM_SETREDRAW 끔
 
         def release():
-            try:
-                self.update_idletasks()                             # 멈춘 동안 배치를 끝냄
-            finally:
-                user32.SendMessageW(hwnd, 0x000B, 1, 0)
-                user32.RedrawWindow(hwnd, None, None, 0x0001 | 0x0004 | 0x0080 | 0x0400)   # 안쪽까지 한 번에 다시 그림
+            self.painting = False
+            user32.SendMessageW(hwnd, 0x000B, 1, 0)
+            user32.RedrawWindow(hwnd, None, None, 0x0001 | 0x0080 | 0x0100)   # 배경은 지우지 않고 다시 그림
         return release
 
+    def open_tab(self, tab):               # 내용을 안 보이는 상태에서 먼저 만들고 보여 준 뒤, 앞 탭 것을 지움(깜빡임 줄이기)
+        def work():
+            self.build_settings(str(tab))
+            self.nb.select(tab); tab.focus_set()
+            self.update_idletasks()
+            self.show_settings()
+        self.settle(work)
+
     def build_settings(self, current):
-        if self.built:
-            for w in self.settings_tabs[self.built][2].winfo_children():
-                w.destroy()
-            self.rows.clear(); self.shown_reason.clear()
-            self.built = None
-        if current not in self.settings_tabs:
+        if current not in self.settings_tabs or current in self.built:
             return
         name, fields, body = self.settings_tabs[current]
-        self.built = current
+        before = set(self.rows)
         if name in NOTES:
             self.wrap_label(body, NOTES[name], INK, bg="#E3ECFB", padx=10, pady=6).pack(fill="x", padx=(0, 8))
         info = {k: (label, help_) for k, label, _, help_ in fields}
@@ -1143,7 +1238,9 @@ class App(BASE):
         assert {f[0] for f in fields} <= set(used) | {i[0] for i in folded}, name
         if folded:
             self.add_fold(body, folded)
+        self.built[current] = set(self.rows) - before
         body.master.yview_moveto(0)
+        self.shown_reason.clear()
         self.update_states()
 
     def scroll_tab(self, frame):            # 넘치는 탭은 세로로 스크롤
@@ -1169,7 +1266,8 @@ class App(BASE):
     def wrap_label(self, parent, text, color=SUB, **kw):
         label = tk.Label(parent, text=text, fg=color, justify="left", anchor="w", font=self.f_desc, width=1,
                          **dict(dict(bg=BG), **kw))
-        label.bind("<Configure>", lambda e: label.configure(wraplength=max(dp(150), e.width - dp(24))))
+        label.rewrap = lambda width: label.configure(wraplength=max(dp(150), width - dp(24)))
+        label.bind("<Configure>", lambda e: label.rewrap(e.width))
         return label
 
     def add_table(self, parent, title, items):     # 소제목 + 이름 | 값 | 설명 표
@@ -1216,7 +1314,7 @@ class App(BASE):
             else:
                 inner.pack(fill="x"); button.configure(text="▼ " + title)
         box.pack(fill="x", pady=(16, 8))
-        button = ttk.Button(box, text="▶ " + title, command=flip); button.pack(anchor="w", pady=(0, 6))
+        button = ttk.Button(box, text="▶ " + title, command=lambda: self.settle(flip)); button.pack(anchor="w", pady=(0, 6))
         self.wrap_label(inner, FOLD_NOTE, INK).pack(fill="x")
         self.add_table(inner, "", items)
 
@@ -1230,6 +1328,52 @@ class App(BASE):
         lick, quiet = "'미미나메(귀 핥기)만 남기기'", "'조용한 틈에서 자르고 잇기'"
         lick_at, quiet_at = f"'남길 소리' 탭의 {lick}", f"'자르기·잇기' 탭의 {quiet}"
         apart = (number("ear_rest_s") or 0) > 0 and number("rest_s") == 0      # 귀마다 따로 쉬는 배치
+        job = self.job(self.view) if self.view else None
+        orig = (on["lick_alternate"] or on["keep_flow"]) and not (job and job["kind"] == "duo")      # 원본 좌우 번갈아(음원 하나)
+        if key == "flow_gap_s" and not on["keep_flow"]:
+            return ("'원본 템포로 이어 붙이기'가 해제돼 있습니다.", "그 항목을 적용하세요.")
+        if on["keep_flow"] and key in ("keep_order", "trim", "pair_window", "pair_stay", "pair_unit_s", "seam_guard_s",
+                "ear_rest_s", "rest_jitter_s", "rest_s", "scene_s", "scene_fade_s", "min_scene_s", "min_scene_jitter_s",
+                "keep_quiet", "keep_quiet_max_s", "keep_long_s", "quiet_in_max_s", "quiet_edge_max_s"):
+            return ("원본 템포는 녹음 순서와 간격을 그대로 씁니다.", "'원본 템포로 이어 붙이기'를 해제하면 쓰입니다.")
+        if on["keep_flow"] and on["blow_on"] and key.startswith("blow_") and key not in ("blow_on", "blow_min_s", "blow_merge_s", "blow_side_db"):
+            return ("원본 템포는 바람을 원래 자리에 그대로 둡니다.", "'원본 템포로 이어 붙이기'를 해제하면 쓰입니다.")
+        if orig and key == "seam_guard_s":
+            return ("원본 소리 모드는 겹치지 않아 좌우가 동시에 끊기는 일이 없습니다.", "'겹치지 않고 원본 좌우 소리 그대로'를 해제하면 쓰입니다.")
+        if key.startswith("brain_") and key != "brain_on" and not on["brain_on"]:
+            return ("'뇌 핥기'가 해제돼 있습니다.", "그 항목을 적용하세요.")
+        if key == "brain_hold_s" and (number("brain_count") or 0) > 0:
+            return ("'움직이는 횟수'를 정하면 결과를 똑같이 나눈 곳에서 움직입니다.", "횟수를 0으로 바꾸면 쓰입니다.")
+        if key == "trim" and orig and on["brain_on"]:
+            return ("원본 소리 모드에서 뇌 핥기를 켜면 좌우를 옮기지 않습니다.", "'뇌 핥기(좌우로 움직이기) 적용'을 해제하면 쓰입니다.")
+        if key == "trim" and on["fill_short"]:
+            return ("'부족한 분량 재활용'가 적용돼 있어 옮기지 않습니다.", "그 항목을 해제하면 쓰입니다.")
+        if key == "lick_alternate" and job and job["kind"] == "duo":
+            return ("좌우 CV 항목이라 쓰지 않습니다.", "음원이 하나인 항목에서 쓰입니다.")
+        if key in ("swap_count", "swap_fade_s") and job and job["kind"] != "duo":
+            return ("음원이 하나인 항목이라 쓰지 않습니다.", "좌우 CV를 따로 고른 항목에서 쓰입니다.")
+        if key == "swap_fade_s" and not (number("swap_count") or 0) > 0:
+            return ("'좌우 바꾸는 횟수'가 0이라 바꾸지 않습니다.", "횟수를 1 이상으로 바꾸면 쓰입니다.")
+        if key == "fill_xfade_s" and not on["fill_short"]:
+            return ("'부족한 분량 재활용'가 해제돼 있습니다.", "그 항목을 적용하세요.")
+        if orig and on["keep_order"] and not on["fill_short"] and key in ("min_scene_s", "min_scene_jitter_s", "ear_rest_s", "rest_jitter_s",
+                "blow_first_s", "blow_left_first", "blow_per_spot", "blow_pre_s", "blow_resume_s", "blow_lick_fade_s", "blow_after_s",
+                "blow_gap_min_s", "blow_gap_max_s"):
+            return ("원래 순서 그대로라 장면과 미미후를 원본 자리에 둡니다.", "'원래 순서 그대로 겹치기'를 해제하면 쓰입니다.")
+        if orig:          # 원본 번갈아: 겹치기 전용 조건은 따지지 않음
+            if key in ("ear_rest_s",) and (number("rest_s") or 0) > 0:
+                return ("'양쪽이 같이 쉬는 시간'이 켜져 있어 이 값은 쓰지 않습니다.", "그 값을 0으로 바꾸세요.")
+            if key in ("pair_window", "pair_stay", "pair_unit_s") and on["keep_order"]:
+                return ("'원래 순서 그대로 겹치기'가 적용돼 있어 순서를 고르지 않습니다.", "그 항목을 해제하세요.")
+            if key in ("min_scene_s", "min_scene_jitter_s", "scene_fade_s", "rest_jitter_s", "blow_first_s", "blow_left_first",
+                       "blow_per_spot", "blow_pre_s", "blow_resume_s", "blow_lick_fade_s", "pair_window", "pair_stay", "pair_unit_s", "trim"):
+                if key.startswith("blow_") and not on["blow_on"]:
+                    return ("'미미후(귀에 바람 불기) 넣기'가 해제돼 있어 바람을 넣지 않습니다.", "그 항목을 적용하세요.")
+                if key == "blow_first_s" and number("blow_after_s"):
+                    return ("'바람 앞에 필요한 긴 핥기'가 0보다 크면 쓰지 않습니다.", "그 값을 0으로 바꾸면 쓰입니다.")
+                return None
+        if key == "pair_unit_s" and on["fill_short"]:
+            return ("'부족한 분량 재활용'가 적용돼 있어 파형끼리 맞추지 않습니다.", "그 항목을 해제하면 쓰입니다.")
         if key in ("pair_window", "pair_stay") and apart:
             return ("귀마다 따로 쉴 때는 좌우 소리를 서로 맞춰 고르지 않습니다.", "'귀마다 장면 뒤에 쉬는 시간'을 0으로 바꾸세요.")
         if key in ("pair_window", "pair_stay") and (number("pair_unit_s") or 0) > 0 and not on["keep_order"]:
@@ -1291,6 +1435,12 @@ class App(BASE):
             self.after_idle(self.update_states)
 
     def update_states(self):
+        changed = sum(k not in self.shown_reason or self.shown_reason[k] != self.why_off(k) for k in getattr(self, "rows", {}))
+        if changed > 2:
+            return self.settle(self.draw_states)
+        self.draw_states()
+
+    def draw_states(self):
         self.states_wait = False
         for key, (widget, name, note, why, badge, suffix, cells) in getattr(self, "rows", {}).items():
             reason = self.why_off(key)
@@ -1312,7 +1462,20 @@ class App(BASE):
             else:
                 why.pack_forget(); badge.pack_forget()
 
+    def open_group(self, group):       # 그 묶음에서 마지막으로 본 탭(처음이면 첫 탭)
+        f = self.last_tab.get(group) or next(str(f) for _, f in self.tabs if self.tab_group[str(f)] == group)
+        self.open_tab(self.nametowidget(f))
+
     def _mark_tab(self):
+        sel = self.nb.select(); group = self.tab_group.get(sel)
+        if group:
+            self.last_tab[group] = sel
+            if group != self.shown_group and self.strip.winfo_width() > 1:
+                return self._flow_tabs(self.strip.winfo_width())      # 다른 묶음: 다시 놓고 표시
+        for g, b in self.groups.items():
+            on = g == group
+            b.configure(bg=BLUE if on else "#E6EAF0", fg="white" if on else INK,
+                        highlightbackground=BLUE if on else "#B8C0CC", highlightcolor=BLUE if on else "#B8C0CC")
         for t, f in self.tabs:
             on = self.nb.select() == str(f)
             line = BLUE if on else "#B8C0CC"
@@ -1320,11 +1483,17 @@ class App(BASE):
                         highlightbackground=line, highlightcolor=line)
 
     def _flow_tabs(self, width):
+        group = self.shown_group = self.tab_group.get(self.nb.select(), "분석")
         x = y = h = 0
-        for t, _ in self.tabs:
+        for b in self.groups.values():
+            b.place(x=x, y=0); x += b.winfo_reqwidth()
+        x = start = x + dp(12)          # 줄이 넘치면 묶음 단추 오른쪽에 맞춰 이어짐
+        for t, f in self.tabs:
+            if self.tab_group[str(f)] != group:
+                t.place_forget(); continue
             w, h = t.winfo_reqwidth(), t.winfo_reqheight()
-            if x and x + w > width:
-                x, y = 0, y + h + 3
+            if x > start and x + w > width:
+                x, y = start, y + h + 3
             t.place(x=x, y=y); x += w + 3
         self.strip.configure(height=y + h)
         self._mark_tab()
@@ -1398,6 +1567,8 @@ class App(BASE):
         if not (os.path.isfile(left) and os.path.isfile(right)):
             messagebox.showwarning("알림", "왼쪽 CV와 오른쪽 CV 파일을 둘 다 골라 주세요.")
             return False
+        if self.base_preset == SOLO_PRESET and not messagebox.askyesno("알림", "'단일 음성 잡음 제거' 프리셋은 좌우 CV 항목에 쓸 수 없습니다. 이 조합을 '자연스럽게' 프리셋으로 넣을까요?"):
+            return False
         self.add_job("duo", [left, right])
         self.left.set(""); self.right.set("")      # 다음 조합을 고를 수 있게 비움
         return True
@@ -1421,14 +1592,20 @@ class App(BASE):
             if key in self.keys.values():
                 key = f"{key} ({jid})"
             self.keys[jid] = key
-        values = self.screen_values()          # 새 음원은 지금 화면 설정으로 시작
-        self.jobs.append(dict(id=jid, kind=kind, paths=paths, key=key, copy=copy, state=state, set=values, base=self.base_preset,
-                              preset=self.label_for(self.base_preset, values)))
+        values, base = self.screen_values(), self.base_preset          # 새 음원은 지금 화면 설정으로 시작
+        if kind == "duo" and base == SOLO_PRESET:
+            base = self.drop_solo(values)
+        self.jobs.append(dict(id=jid, kind=kind, paths=paths, key=key, copy=copy, state=state, set=values, base=base,
+                              preset=self.label_for(base, values)))
         if self.running:
             self.pending.append(jid)
         self.queue_sync()
         if self.view is None:
             self.select_job(jid)
+
+    def drop_solo(self, values):           # 좌우 CV 항목: 음원 하나 전용 프리셋 대신 기본 프리셋 값으로
+        values.update({k: v for k, v in self.presets[DEFAULT_PRESET].items() if k in values})
+        return DEFAULT_PRESET
 
     def job(self, jid):
         return next((j for j in self.jobs if j["id"] == jid), None)
@@ -1455,22 +1632,23 @@ class App(BASE):
             self.qtree.column("name", width=max(60, self.qtree.winfo_width() - self.qtree.column("state", "width")
                                                 - preset_width - 4))
         width = self.qtree.column("name", "width")
+        pad = dp(18)                            # 칸 안쪽 여백(화면 배율에 맞춤)
         for i, j in enumerate(self.jobs):
             if not self.qtree.exists(j["id"]):
                 continue
             names = [os.path.basename(p) for p in j["paths"]]
             if j["kind"] == "duo":
-                text = "\n".join(f"{side}  " + fit(n, width - 8 - font.measure(f"{side}  "), font)
-                                 for side, n in zip(("L", "R"), names))
+                text = centered([f"{side}  " + fit(n, width - pad - font.measure(f"{side}  "), font)
+                                 for side, n in zip(("L", "R"), names)], font)
             else:
-                text = fit(self.job_name(j), width - 8, font)
+                text = centered(wrap2(self.job_name(j), width - pad, font), font)
             tags = ("odd",) if i % 2 else ()
             if j["id"] in self.cut:
                 tags += ("cut",)
-            preset = fit(j.get("preset", CUSTOM), preset_width - 8, font)
+            preset = centered(wrap2(j.get("preset", CUSTOM), preset_width - pad, font), font)
             state = j["state"]
             if state in ("완료", "다시") and j.get("length"):       # 마지막으로 만든 결과의 길이
-                state = f"{i18n.tr(state)}\n{j['length']}"
+                state = centered([i18n.tr(state), j["length"]], font)
             self.qtree.item(j["id"], values=(text, preset, state), tags=tags)
         self.divider.place(x=width, y=0, relheight=1)
         self.divider2.place(x=width + preset_width, y=0, relheight=1)
@@ -1878,6 +2056,13 @@ class App(BASE):
             return
         if self.locked():
             return self.keep_running()
+        jobs = self.targets()
+        if name == SOLO_PRESET and any(j["kind"] == "duo" for j in jobs):
+            messagebox.showwarning("알림", "'단일 음성 잡음 제거' 프리셋은 좌우 CV 항목에 쓸 수 없습니다. 좌우 CV 항목의 프리셋은 그대로 둡니다.")
+            jobs = [j for j in jobs if j["kind"] != "duo"]
+            if not jobs:                   # 고른 것이 모두 좌우 CV: 표시를 되돌리고 끝
+                self.preset_name.set(self.label_for(self.base_preset, self.screen_values()))
+                return self.show_preset_pick()
         was, self.filling = self.filling, True
         try:
             self.preset(name)
@@ -1887,8 +2072,10 @@ class App(BASE):
         screen = self.screen_values()
         self.preset_name.set(self.label_for(name, screen))
         values = {k: screen[k] for k in self.presets[name] if k in screen}
-        for job in self.targets():
+        for job in jobs:
             self.update_job(job, values, base=name)
+        if name == SOLO_PRESET and (self.job(self.view) or {}).get("kind") == "duo":
+            self.show_job(self.view)       # 보고 있는 좌우 CV 항목은 화면도 원래 값으로
         self.apply_now()
 
     def rebase(self, base):                # 설정 불러오기·기본값: 고른 항목의 바탕 프리셋도 바꿈
@@ -1931,6 +2118,7 @@ class App(BASE):
             self.preset_name.set(job.get("preset", CUSTOM))
         self.seg_title.set(f"대기열에서 고른 항목의 구간: {self.job_name(job)}" if job else "대기열이 비어 있습니다.")
         self.refresh_later()
+        self.states_later()      # 음원 하나/좌우 CV 에 따라 효과 없는 설정 표시가 다름
 
     def refresh_later(self):
         if self.refresh_wait:
@@ -1991,6 +2179,11 @@ class App(BASE):
                 for j in self.jobs:          # 예전 대기열이나 새로 생긴 설정은 지금 화면 값으로 채움
                     j["base"] = j.get("base", self.base_preset)
                     j["set"] = {**screen, **j.get("set", {})}
+                    j["base"] = RENAMED.get(j["base"], j["base"])
+                    if j["base"] not in self.presets:
+                        j["base"] = MOVED.get(j["base"], j["base"])
+                    if j["kind"] == "duo" and j["base"] == SOLO_PRESET:      # 예전에 저장한 대기열
+                        j["base"] = self.drop_solo(j["set"])
                     j["preset"] = self.label_for(j["base"], j["set"])
             except (OSError, ValueError, KeyError, TypeError):
                 self.jobs, self.keys = [], {}
@@ -2021,7 +2214,7 @@ class App(BASE):
 
     def load_presets(self):
         try:
-            with open(os.path.join(self.base, "presets.json"), encoding="utf-8") as f:
+            with open(os.path.join(self.base, "presets.json"), encoding="utf-8-sig") as f:
                 return merge_presets(clean_presets(json.load(f)))
         except (OSError, ValueError, AttributeError):
             return merge_presets()
@@ -2229,7 +2422,7 @@ class App(BASE):
 
     def load(self, silent=False):
         try:
-            with open(self.params.get(), encoding="utf-8") as f:
+            with open(self.params.get(), encoding="utf-8-sig") as f:
                 data = json.load(f)
             self.loaded = data
             self.owner = data.get("seg_owner")
@@ -2245,13 +2438,19 @@ class App(BASE):
                          music_on=data.get("music_on", True),
                          quiet_edges=data.get("quiet_edges", True),
                          wave_on=data.get("wave_on", True),
-                         blow_on=data.get("blow_on", True), blow_left_first=data.get("blow_left_first", True))
+                         blow_on=data.get("blow_on", True), blow_left_first=data.get("blow_left_first", True),
+                         lick_alternate=data.get("lick_alternate", False),
+                         brain_on=data.get("brain_on", False), fill_short=data.get("fill_short", False),
+                         keep_flow=data.get("keep_flow", False))
             for key, _, default in FLAGS:
                 self.flags[key].set(saved.get(key, default))
             self.mode.set(saved.get("mode", "sample"))
             self.play_vol.set(saved.get("play_vol", 100))
             saved["preset"] = RENAMED.get(saved.get("preset"), saved.get("preset"))
             base = saved.get("preset_base") or saved.get("preset")
+            base = RENAMED.get(base, base)
+            if base not in self.presets:
+                base = MOVED.get(base, base)
             if saved.get("preset") in (*self.presets, CUSTOM):
                 self.preset_name.set(saved["preset"])
             for key, _, options in CHOICES:
@@ -2380,7 +2579,7 @@ class App(BASE):
         if self.tree.column("w", "width") != getattr(self, "name_width", None):
             self.review_names()
 
-    def review_names(self):                # 음원 칸: 긴 이름은 가운데를 줄여 번호·확장자가 보이게
+    def review_names(self):                # 음원 칸: 긴 이름은 중앙을 줄여 번호·확장자가 보이게
         self.name_width = self.tree.column("w", "width")
         font, width = tkfont.nametofont("TkDefaultFont"), self.name_width - 16
         short = {}                         # 같은 이름은 한 번만 계산(행이 수천 개, 이름은 한두 개)
@@ -2607,9 +2806,11 @@ class App(BASE):
             raise ValueError(f"'{label}' 값은 0 이상이어야 합니다.")
         if key in ("asr_window_s", "asr_step_s", "threads", "sample_s", "scene_s") and v <= 0:
             raise ValueError(f"'{label}' 값은 0보다 커야 합니다.")
-        if key in ("rest_s", "ear_rest_s", "rest_jitter_s", "scene_fade_s", "tail_silence_s") and v > 600:
+        if key in ("rest_s", "ear_rest_s", "rest_jitter_s", "scene_fade_s", "tail_silence_s", "blow_resume_s") and v > 600:
             raise ValueError(f"'{label}' 값은 600초 이하로 넣어 주세요.")   # 무음을 그만큼 만들어 메모리가 모자람
-        if key in ("threads", "pair_window", "min_chars"):
+        if key in ("swap_count", "brain_count") and v > 1000:
+            raise ValueError(f"'{label}' 값은 1000 이하로 넣어 주세요.")
+        if key in ("threads", "pair_window", "min_chars", "swap_count", "brain_count"):
             v = int(v)
         return int(v) if float(v).is_integer() else v
 
@@ -2625,10 +2826,10 @@ class App(BASE):
                 raise ValueError(f"'{label} 순위'는 '이 이상'이 '이 이하'보다 작고, 100을 넘지 않아야 합니다.")
         data["center_remove"] = self.flags["center_remove"].get()
         data["use_gpu"] = self.flags["use_gpu"].get()
-        for k in ("drop_center", "blow_on", "blow_left_first", "lick_only", "quiet_edges", "wave_on", "music_on", "keep_quiet"):
+        for k in ("drop_center", "blow_on", "blow_left_first", "lick_only", "quiet_edges", "wave_on", "music_on", "keep_quiet", "lick_alternate", "brain_on", "fill_short", "keep_flow"):
             data[k] = self.flags[k].get()
         data["gui"] = dict({k: v.get() for k, v in self.flags.items()
-                            if k not in ("center_remove", "use_gpu", "drop_center", "blow_on", "blow_left_first", "lick_only", "quiet_edges", "wave_on", "music_on")}, mode=self.mode.get(),
+                            if k not in ("center_remove", "use_gpu", "drop_center", "blow_on", "blow_left_first", "lick_only", "quiet_edges", "wave_on", "music_on", "lick_alternate", "brain_on", "fill_short", "keep_flow")}, mode=self.mode.get(),
                            **{k: o[self.choices[k].get()] for k, _, o in CHOICES},
                            preset=self.preset_name.get(), preset_base=self.base_preset, paths={"out": self.out.get()}, play_vol=round(self.play_vol.get()))
         data.update(self.read_segs())
@@ -2888,12 +3089,13 @@ class App(BASE):
             return self.concat(files)                # 안내는 concat 이 띄움
         exts = sorted({os.path.splitext(f)[1].lower() for f in files})
         if len(exts) == 1:
-            how = self.ask_concat(CONCAT_HELP, [("빠른 이어 붙이기", "fast"), ("일반 이어 붙이기", "normal")])
+            text = i18n.tr(CONCAT_HELP) + "\n\n" + i18n.tr(LEVEL_HELP)
+            how = self.ask_concat(text, [("빠른 이어 붙이기", "fast"), ("일반 이어 붙이기", "normal"), LEVEL_BUTTON])
         else:
-            text = i18n.tr(CONCAT_MIXED) + "\n\n" + i18n.tr("고른 파일의 확장자") + ": " + ", ".join(exts)
-            how = self.ask_concat(text, [("일반 이어 붙이기", "normal")])
+            text = i18n.tr(CONCAT_MIXED) + "\n\n" + i18n.tr("고른 파일의 확장자") + ": " + ", ".join(exts) + "\n\n" + i18n.tr(LEVEL_HELP)
+            how = self.ask_concat(text, [("일반 이어 붙이기", "normal"), LEVEL_BUTTON])
         if how:
-            self.concat(files, fast=how == "fast")
+            self.concat(files, fast=how == "fast", level=how == "level")
 
     def ask_concat(self, message, buttons):
         buttons = [(i18n.tr(t), v) for t, v in buttons] + [(i18n.tr("취소"), None)]
@@ -2903,7 +3105,7 @@ class App(BASE):
         if self.ask_concat(i18n.tr(self.fast_why) + "\n\n" + i18n.tr("일반 방식으로 붙일까요?"), [("일반 이어 붙이기", "normal")]):
             self.concat(files)
 
-    def concat(self, files, fast=False):
+    def concat(self, files, fast=False, level=False):
         self.on_done, self.fast_why = None, None
         if self.proc is not None:
             return messagebox.showwarning("알림", "지금 만드는 중입니다. 끝난 뒤에 해 주세요.")
@@ -2920,6 +3122,8 @@ class App(BASE):
         if fast:
             cmd.append("--fast")
             self.on_done = lambda ok: self.fast_concat_failed(files) if not ok and self.fast_why else None
+        if level:
+            cmd.append("--level")
         self.launch(cmd + self.format_args())
 
     def check_concat_space(self, files, fast):     # 조금씩 읽어 붙이므로 램은 거의 안 쓰고 결과 공간만 봄
@@ -2941,6 +3145,7 @@ class App(BASE):
         if self.proc is not None:
             return
         self.started, self.stage = time.time(), "준비 중"
+        self.saved = ""
         self.bar["value"] = 0
         for b in (self.run_btn, self.cat_btn):
             b.state(["disabled"])
@@ -2984,6 +3189,8 @@ class App(BASE):
             return
         if self.running and text.startswith("완료: "):      # build.py 가 마지막에 알리는 결과 길이
             self.result_len = text[4:].strip()
+        if text.startswith("저장: ") and not self.saved:     # 나눠 저장하면 첫 파일
+            self.saved = text[len("저장: "):].strip()
         if text.startswith("빠른 이어 붙이기 불가: "):
             self.fast_why = text.strip()
         lines = text.splitlines(True)
@@ -3002,6 +3209,11 @@ class App(BASE):
         self.append(f"\n{msg}\n")
         job = self.job(self.running)
         self.running = None
+        mode = self.run_opts["extra"][1] if job else ""
+        if ok and self.saved and mode in ("", "full", "sample"):     # 확인용 조각은 결과로 치지 않음
+            self.last_file = self.saved
+            if job:
+                job["file"] = self.saved
         if not job:                        # 파일 이어 붙이기·학습
             self.queue_done(msg)
             done, self.on_done = getattr(self, "on_done", None), None
@@ -3102,16 +3314,18 @@ class App(BASE):
         self.len_tree.delete(*self.len_tree.get_children())
         try:
             with open(os.path.join(out, "length_report.csv"), encoding="utf-8-sig", newline="") as f:
-                rows = list(csv.reader(f))[1:]
-        except OSError:
-            rows = []
+                head, *rows = list(csv.reader(f))
+        except (OSError, ValueError):
+            head, rows = [], []
+        for c, h in zip('abcd', ('단계', '왼쪽 CV', '오른쪽 CV', '합계') if 'CV' in ''.join(head[1:2]) else ('단계', '시간', '남은 시간', '줄이려면 / 설명')):
+            self.len_tree.heading(c, text=h)
         rows = [[v.replace("가운데·손 소리", "중앙·손 소리") for v in row] for row in rows]     # 1.9.5 까지 만든 표
         for n, row in enumerate(rows or [["아직 없습니다.", "", "", "[시작]으로 한 번 만들면 여기에 표가 나옵니다."]]):
             tag = "sum" if row[0].startswith(("남은", "결과")) else "odd" if n % 2 else ""
             self.len_tree.insert("", "end", values=row, tags=(tag,))
         font = tkfont.nametofont("TkDefaultFont")     # 긴 글이 잘리지 않게 칸을 내용에 맞춤(넘치면 가로 스크롤)
         for n, (c, base) in enumerate((("a", 230), ("b", 80), ("c", 90), ("d", 420))):
-            longest = max((font.measure(str(r[n])) for r in rows if len(r) > n), default=0)
+            longest = max((font.measure(i18n.tr(str(r[n]))) for r in rows if len(r) > n), default=0)   # 보이는 번역문의 길이로
             self.len_tree.column(c, width=max(dp(base), longest + dp(16)))
 
     def start_log(self):
@@ -3124,6 +3338,25 @@ class App(BASE):
             self.error_open = True
             messagebox.showerror("오류", f"{val}\n\n자세한 내용: {path or '기록하지 못했습니다.'}")
             self.error_open = False
+
+    def out_dir(self):
+        return os.path.abspath(self.out.get() or os.path.join(os.path.dirname(self.base), "out"))
+
+    def clean_storage(self):
+        extras.cleanup_dialog(self, self.out_dir())
+
+    def make_report(self):
+        extras.report_dialog(self, self.out_dir(), VERSION, LOG_DIR)
+
+    def play_result(self):              # 보고 있는 항목의 결과, 없으면 마지막으로 만든 결과를 기본 재생기로 엶
+        job = self.job(self.view)
+        path = (job or {}).get("file") or self.last_file
+        if not path:
+            return messagebox.showwarning("알림", "아직 만든 결과가 없습니다.")
+        if not os.path.isfile(path):
+            return messagebox.showwarning("알림", f"결과 파일을 찾을 수 없습니다: {path}")
+        self.silence()
+        self.open_path(path)
 
     def open_logs(self):
         os.makedirs(LOG_DIR, exist_ok=True)
