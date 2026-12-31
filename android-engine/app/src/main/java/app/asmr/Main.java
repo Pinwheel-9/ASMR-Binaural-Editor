@@ -54,9 +54,11 @@ public class Main extends Activity {
                     }
                     File src = new File(in, name);
                     copy(getContentResolver().openInputStream(uri), new FileOutputStream(src));
+                    File models = models();
+                    say("처리 시작…");
                     long t0 = SystemClock.elapsedRealtime();
                     result = new File(Python.getInstance().getModule("engine").callAttr("run", src.getPath(), o.getPath(), w.getPath(),
-                        getApplicationInfo().nativeLibraryDir + "/libffmpeg.so", new Step()).toString());
+                        getApplicationInfo().nativeLibraryDir + "/libffmpeg.so", models.getPath(), new Step()).toString());
                     src.delete();
                     say("완료 (" + (SystemClock.elapsedRealtime() - t0) / 1000 + "초). '결과 음원 저장'을 누르세요.");
                 }
@@ -66,6 +68,23 @@ public class Main extends Activity {
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }});
         }}.start();
+    }
+
+    File models() throws IOException {          // APK 안의 모델을 처음 한 번만 앱 저장소로 복사
+        File root = new File(getFilesDir(), "models");
+        for (String name : new String[]{
+                "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx",
+                "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/tokens.txt",
+                "sherpa-onnx-ced-mini-audio-tagging-2024-04-19/model.int8.onnx",
+                "sherpa-onnx-ced-mini-audio-tagging-2024-04-19/class_labels_indices.csv"}) {
+            File f = new File(root, name), part = new File(root, name + ".part");
+            if (f.exists()) continue;
+            say("모델 준비 중… (처음 한 번)");
+            f.getParentFile().mkdirs();
+            copy(getAssets().open("models/" + name), new FileOutputStream(part));
+            if (!part.renameTo(f)) throw new IOException("모델을 저장하지 못했습니다: " + name);
+        }
+        return root;
     }
 
     static void copy(InputStream in, OutputStream out) throws IOException {

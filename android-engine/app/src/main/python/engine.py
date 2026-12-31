@@ -1,4 +1,4 @@
-"""PC판 build.py 를 그대로 부름. 말소리 인식·소리 분류 모델만 아직 빈 것으로 대신함."""
+"""PC판 build.py 를 그대로 부름. 말소리 인식·소리 분류는 sherpa_onnx.py 를 거쳐 안드로이드 라이브러리를 씀."""
 import contextlib, io, json, os, sys, tempfile, traceback
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -6,19 +6,15 @@ for _m in ("tkinter", "tkinter.ttk", "tkinter.font", "tkinter.messagebox", "tkin
     sys.modules[_m] = MagicMock()          # 안드로이드에는 tkinter 가 없음
 import detect, build
 
-detect.load_asr = lambda *a, **k: 'none'
-detect.recognize = lambda rec, seg: ('', [])
-detect.pick_device = lambda *a, **k: 'cpu'
-detect.tag_speech = lambda *a, **k: []
-
 class Log(io.StringIO):                          # '@@진행률 단계' 줄을 화면으로 보냄
     cb = None
     def write(self, s):
         if self.cb is not None and s.startswith('@@'): self.cb.step(s[2:].strip())
         return super().write(s)
 
-def run(src, out, work, ffmpeg, cb=None):
+def run(src, out, work, ffmpeg, models, cb=None):
     os.environ['ASMR_GUI'] = '1'
+    detect.HERE = build.HERE = Path(models).parent     # 'models' 폴더를 찾는 위치
     Path(work).mkdir(parents=True, exist_ok=True)
     tempfile.tempdir = os.environ['TMPDIR'] = str(work)   # 기본 임시 폴더는 캐시를 비울 때 지워짐
     if ffmpeg:                                   # APK 안의 libffmpeg.so 를 'ffmpeg' 이름으로 연결
