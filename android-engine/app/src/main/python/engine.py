@@ -1,5 +1,5 @@
 """PC판 build.py 를 그대로 부름. 말소리 인식·소리 분류 모델만 아직 빈 것으로 대신함."""
-import contextlib, io, json, os, sys, traceback
+import contextlib, io, json, os, sys, tempfile, traceback
 from pathlib import Path
 from unittest.mock import MagicMock
 for _m in ("tkinter", "tkinter.ttk", "tkinter.font", "tkinter.messagebox", "tkinter.filedialog", "tkinter.simpledialog"):
@@ -19,6 +19,8 @@ class Log(io.StringIO):                          # '@@진행률 단계' 줄을 �
 
 def run(src, out, work, ffmpeg, cb=None):
     os.environ['ASMR_GUI'] = '1'
+    Path(work).mkdir(parents=True, exist_ok=True)
+    tempfile.tempdir = os.environ['TMPDIR'] = str(work)   # 기본 임시 폴더는 캐시를 비울 때 지워짐
     if ffmpeg:                                   # APK 안의 libffmpeg.so 를 'ffmpeg' 이름으로 연결
         link = Path(work)/'ffmpeg'
         if link.is_symlink(): link.unlink()
