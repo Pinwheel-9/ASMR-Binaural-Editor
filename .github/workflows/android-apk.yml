@@ -44,6 +44,12 @@ jobs:
           D=android-engine/app/src/main/assets/models
           tar xf m.tar.bz2 -C $D $M/model.int8.onnx $M/tokens.txt $M/LICENSE
           tar xf t.tar.bz2 -C $D $T/model.int8.onnx $T/class_labels_indices.csv
+      - name: Restore signing key
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+        run: |
+          if [ -n "$ANDROID_KEY" ]; then echo "$ANDROID_KEY" | base64 -di > android-engine/app/test.jks
+          else echo "::warning::ANDROID_KEY 비밀값이 없어 이번 빌드만의 서명을 씁니다"; fi
       - run: gradle -p android-engine assembleDebug
       - uses: actions/upload-artifact@v4
         with: { name: asmr-apk, path: android-engine/app/build/outputs/apk/debug/*.apk }
