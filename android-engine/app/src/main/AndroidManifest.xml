@@ -4,8 +4,8 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
-  <application android:name="com.chaquo.python.android.PyApplication" android:label="ASMR 편집 (시험)" android:theme="@android:style/Theme.DeviceDefault">
-    <activity android:name=".Main" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+  <application android:name="com.chaquo.python.android.PyApplication" android:label="ASMR Binaural Editor" android:icon="@drawable/icon" android:theme="@style/App">
+    <activity android:name=".Main" android:theme="@style/App.Main" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
     <activity android:name=".Options" android:exported="false" android:label="설정" android:windowSoftInputMode="stateHidden"/>

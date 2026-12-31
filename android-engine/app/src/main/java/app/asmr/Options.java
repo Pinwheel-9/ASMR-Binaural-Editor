@@ -54,7 +54,17 @@ public class Options extends Activity {          // 설정 화면: 항목 목록
 
     TextView label(LinearLayout box, String text, float size) {
         TextView t = new TextView(this); t.setText(text); t.setTextSize(size); t.setPadding(0, 16, 0, 4);
+        t.setTextColor(size >= 17 ? Main.ACCENT : size <= 13 ? Main.SUB : Main.TEXT);
         box.addView(t); return t;
+    }
+    <T extends View> T round(T v, int color) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(color); g.setCornerRadius(48); v.setBackground(g); v.setPadding(40, 24, 40, 32); return v;
+    }
+    LinearLayout card(LinearLayout box) {
+        LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = 36; box.addView(c, p);
+        return round(c, Main.CARD);
     }
     interface Picked { void pick(int i) throws JSONException; }
     void spinner(LinearLayout box, String[] shown, final int at, final Picked done) {
@@ -122,30 +132,32 @@ public class Options extends Activity {          // 설정 화면: 항목 목록
         final int y = scroll == null ? 0 : scroll.getScrollY();
         final LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(48, 32, 48, 96);
         box.setFocusableInTouchMode(true);                  // 열자마자 자판이 뜨지 않게
-        label(box, "프리셋", 17);
+        LinearLayout c = card(box);
+        label(c, "프리셋", 17);
         JSONArray presets = schema.getJSONArray("presets");
         final String[] names = new String[presets.length()];
         for (int i = 0; i < names.length; i++) names[i] = presets.getJSONObject(i).getString("name");
-        spinner(box, names, Arrays.asList(names).indexOf(preset), new Picked() { public void pick(int i) throws JSONException {
+        spinner(c, names, Arrays.asList(names).indexOf(preset), new Picked() { public void pick(int i) throws JSONException {
             preset = names[i];
             JSONObject v = presetValues().getJSONObject("values");     // PC판처럼 프리셋에 든 값만 새로 덮음
             for (Iterator<String> k = v.keys(); k.hasNext(); ) own.remove(k.next());
             render();
         }});
-        note = label(box, "", 13); showNote();
+        note = label(c, "", 13); showNote();
 
-        label(box, "저장 형식", 17);
+        c = card(box);
+        label(c, "저장 형식", 17);
         final String[] formats = strings(schema.getJSONArray("formats"));
-        spinner(box, formats, Arrays.asList(formats).indexOf(format), new Picked() { public void pick(int i) { format = formats[i]; } });
-        label(box, "비트레이트 (m4a·aac)", 17);
+        spinner(c, formats, Arrays.asList(formats).indexOf(format), new Picked() { public void pick(int i) { format = formats[i]; } });
+        label(c, "비트레이트 (m4a·aac)", 17);
         final String[] rates = strings(schema.getJSONArray("bitrates"));
         String[] shown = new String[rates.length];
         for (int i = 0; i < rates.length; i++) shown[i] = rates[i].equals("source") ? "원본과 같게" : rates[i] + "kbps";
-        spinner(box, shown, Arrays.asList(rates).indexOf(kbps), new Picked() { public void pick(int i) { kbps = rates[i]; } });
+        spinner(c, shown, Arrays.asList(rates).indexOf(kbps), new Picked() { public void pick(int i) { kbps = rates[i]; } });
         JSONArray top = schema.getJSONArray("top");
-        for (int i = 0; i < top.length(); i++) item(box, top.getJSONObject(i));
+        for (int i = 0; i < top.length(); i++) item(c, top.getJSONObject(i));
 
-        Button reset = new Button(this); reset.setText("고친 값을 프리셋대로 되돌리기"); box.addView(reset);
+        Button reset = new Button(this); reset.setText("고친 값을 프리셋대로 되돌리기"); box.addView(reset); round(reset, Main.SOFT).setAllCaps(false);
         reset.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             own = new JSONObject();
             try { render(); } catch (JSONException e) { throw new RuntimeException(e); }
@@ -158,11 +170,14 @@ public class Options extends Activity {          // 설정 화면: 항목 목록
             final String title = g.getString("title");
             final Button head = new Button(this); head.setAllCaps(false);
             final LinearLayout inner = new LinearLayout(this); inner.setOrientation(LinearLayout.VERTICAL);
-            box.addView(head); box.addView(inner);
+            round(head, Main.SOFT).setGravity(Gravity.START); head.setTextColor(Main.TEXT); round(inner, Main.CARD);
+            LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, -2); gap.topMargin = 24;
+            box.addView(head, gap); box.addView(inner);
             final Runnable fill = new Runnable() { public void run() {
                 boolean on = open.contains(title);
                 head.setText((on ? "▼ " : "▶ ") + title);
                 inner.removeAllViews();
+                inner.setVisibility(on ? View.VISIBLE : View.GONE);
                 if (!on) return;
                 try {
                     JSONArray parts = g.getJSONArray("sections");

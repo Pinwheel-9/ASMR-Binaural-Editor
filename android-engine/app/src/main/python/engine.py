@@ -67,7 +67,7 @@ def tagging(n):                                  # 소리 분류만 다른 동�
     try: yield
     finally: detect.tag_speech = kept
 
-def run(src, out, work, ffmpeg, models, cb=None, chosen='', threads=4, tag_threads=4):
+def run(src, out, work, ffmpeg, models, cb=None, chosen='', threads=4, tag_threads=4, sample=False, right=''):
     os.environ['ASMR_GUI'] = '1'
     detect.HERE = build.HERE = Path(models).parent     # 'models' 폴더를 찾는 위치
     Path(work).mkdir(parents=True, exist_ok=True)
@@ -78,9 +78,12 @@ def run(src, out, work, ffmpeg, models, cb=None, chosen='', threads=4, tag_threa
         link.symlink_to(ffmpeg)
         os.environ['PATH'] = str(work) + os.pathsep + os.environ.get('PATH', '')
     P, extra, fmt, name = settings.build(chosen)      # 설정 화면에서 고른 프리셋·세부값·형식
+    if right and '잡음 제거' in P['gui']['preset_base']:
+        raise RuntimeError('단일 음성 잡음 제거 프리셋은 CV 2명 작업에 쓸 수 없습니다. 설정에서 다른 프리셋을 골라 주세요.')
     P.update(use_gpu=False, threads=int(threads))
+    if sample: P['sample_s'] = 120
     params = Path(work)/'params.json'; params.write_text(json.dumps(P), 'utf-8')
-    sys.argv = ['build.py', '--mode', 'full', '--source', str(src), '--out', str(out),
+    sys.argv = ['build.py', '--mode', 'sample' if sample else 'full', *(['--left', str(src), '--right', str(right)] if right else ['--source', str(src)]), '--out', str(out),
                 '--temp', str(work), '--params', str(params), *extra]
     log = Log(); log.cb = cb
     try:
