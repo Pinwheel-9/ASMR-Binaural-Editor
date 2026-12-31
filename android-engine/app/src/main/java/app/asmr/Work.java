@@ -71,7 +71,8 @@ public class Work extends Service {      // 화면을 끄거나 다른 앱으로
         say("처리 시작…");
         long t0 = SystemClock.elapsedRealtime();
         String[] made = Python.getInstance().getModule("engine").callAttr("run", src.getPath(), o.getPath(), w.getPath(),
-            getApplicationInfo().nativeLibraryDir + "/libffmpeg.so", models.getPath(), new Step(), settings, getSharedPreferences("speed", MODE_PRIVATE).getInt("threads", 4)).toString().split("\n", 2);
+            getApplicationInfo().nativeLibraryDir + "/libffmpeg.so", models.getPath(), new Step(), settings,
+            getSharedPreferences("speed", MODE_PRIVATE).getInt("threads", 4), getSharedPreferences("speed", MODE_PRIVATE).getInt("tag_threads", 4)).toString().split("\n", 2);
         src.delete();
         result = new File(made[0]);
         getSharedPreferences("work", MODE_PRIVATE).edit().putString("result", made[0]).apply();   // 앱이 꺼졌다 켜져도 저장 가능
@@ -83,7 +84,8 @@ public class Work extends Service {      // 화면을 끄거나 다른 앱으로
         notes().cancel(2);
         say("속도 시험 준비 중…");
         String[] got = Python.getInstance().getModule("bench").callAttr("run", models().getPath(), new Step()).toString().split("\n", 2);
-        getSharedPreferences("speed", MODE_PRIVATE).edit().putInt("threads", Integer.parseInt(got[0])).apply();
+        String[] n = got[0].split(" ");           // 받아쓰기, 소리 분류
+        getSharedPreferences("speed", MODE_PRIVATE).edit().putInt("threads", Integer.parseInt(n[0])).putInt("tag_threads", Integer.parseInt(n[1])).apply();
         return got[1];
     }
 

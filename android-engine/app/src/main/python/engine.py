@@ -52,7 +52,22 @@ def measured(log):
     finally:
         for m, n, fn in kept: setattr(m, n, fn)
 
-def run(src, out, work, ffmpeg, models, cb=None, chosen='', threads=4):
+def lengths(text):                                # PC판이 출력한 '길이 내역'(단계별로 빠진 시간)만 뽑음
+    lines = text.splitlines()
+    at = [i for i, l in enumerate(lines) if l.startswith('길이 내역')]
+    if not at: return ''
+    end = at[-1] + 1
+    while end < len(lines) and lines[end].startswith('  '): end += 1
+    return '\n' + '\n'.join(lines[at[-1]:end])
+
+@contextlib.contextmanager
+def tagging(n):                                  # 소리 분류만 다른 동시 수로 돌림. 결과는 같음
+    kept = detect.tag_speech
+    detect.tag_speech = lambda x, P, cache, model_dir: kept(x, {**P, 'threads': n}, cache, model_dir)
+    try: yield
+    finally: detect.tag_speech = kept
+
+def run(src, out, work, ffmpeg, models, cb=None, chosen='', threads=4, tag_threads=4):
     os.environ['ASMR_GUI'] = '1'
     detect.HERE = build.HERE = Path(models).parent     # 'models' 폴더를 찾는 위치
     Path(work).mkdir(parents=True, exist_ok=True)
@@ -69,9 +84,9 @@ def run(src, out, work, ffmpeg, models, cb=None, chosen='', threads=4):
                 '--temp', str(work), '--params', str(params), *extra]
     log = Log(); log.cb = cb
     try:
-        with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log), measured(log): build.main()
+        with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log), measured(log), tagging(int(tag_threads)): build.main()
     except BaseException:
         raise RuntimeError(log.getvalue()[-1500:] + '\n' + traceback.format_exc()[-1500:])
     made = sorted((Path(out)/'audio').rglob('*.' + fmt), key=lambda f: f.stat().st_size)
     if not made: raise RuntimeError('결과 음원이 없습니다.\n' + log.getvalue()[-2000:])
-    return str(made[-1]) + f'\n프리셋 {name} · {fmt} · 동시 {int(threads)}개\n' + log.times()
+    return str(made[-1]) + f'\n프리셋 {name} · {fmt} · 동시 받아쓰기 {int(threads)}개 · 분류 {int(tag_threads)}개\n' + log.times() + lengths(log.getvalue())
