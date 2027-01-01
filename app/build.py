@@ -1772,6 +1772,7 @@ def sustained(x, spans, P):      # 바람으로 판정한 곳 안에서 소리�
         lo, hi = max(0, int((s-2)*SR)), min(len(x), int((e+2)*SR))
         lv = frames(x[lo:hi]).T
         i, j = int((s*SR - lo)//F), max(int((s*SR - lo)//F) + 1, int((e*SR - lo)//F))
+        if i >= lv.shape[1]: continue          # 분석 구간이 실제 소리 끝을 넘으면 잴 것이 없음
         c = int(np.percentile(lv[1][i:j], 95) > np.percentile(lv[0][i:j], 95))     # 바람이 나는 귀
         loud = lv[c] >= np.percentile(lv[c][i:j], 95) - P['blow_range_db']
         for a, b in detect.runs(~loud):                                             # 0.3초 안의 끊김은 이음

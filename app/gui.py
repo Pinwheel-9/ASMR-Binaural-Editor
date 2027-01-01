@@ -11,7 +11,7 @@ try:
 except ImportError:
     DND_FILES, BASE = None, tk.Tk
 
-VERSION = "1.0.3"                      # 창 제목과 로그에 표시. 새로 배포할 때 올림
+VERSION = "1.0.4"                      # 창 제목과 로그에 표시. 새로 배포할 때 올림
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
 
 
@@ -485,6 +485,36 @@ def start_again(root):                 # bat 으로 다시 켜야 새 버전에 
         os.startfile(os.path.join(root, "ASMR Binaural Editor.bat"))
 
 
+def suspend_tree(proc, on):
+    import signal             # 편집 프로세스와 그 아래 ffmpeg 를 멈추거나 다시 움직임
+    if not sys.platform.startswith("win"):
+        os.killpg(proc.pid, signal.SIGSTOP if on else signal.SIGCONT)
+        return
+    import ctypes
+    from ctypes import wintypes as w
+    k, nt = ctypes.WinDLL("kernel32"), ctypes.WinDLL("ntdll")
+    class Entry(ctypes.Structure):
+        _fields_ = [("size", w.DWORD), ("usage", w.DWORD), ("pid", w.DWORD), ("heap", ctypes.c_size_t), ("module", w.DWORD),
+                    ("threads", w.DWORD), ("parent", w.DWORD), ("pri", w.LONG), ("flags", w.DWORD), ("exe", ctypes.c_char * 260)]
+    k.CreateToolhelp32Snapshot.restype = k.OpenProcess.restype = w.HANDLE
+    k.Process32First.argtypes = k.Process32Next.argtypes = [w.HANDLE, ctypes.POINTER(Entry)]
+    k.CloseHandle.argtypes = nt.NtSuspendProcess.argtypes = nt.NtResumeProcess.argtypes = [w.HANDLE]
+    snap, e, kids = k.CreateToolhelp32Snapshot(2, 0), Entry(), {}
+    e.size = ctypes.sizeof(Entry)
+    ok = k.Process32First(snap, ctypes.byref(e))
+    while ok:
+        kids.setdefault(e.parent, []).append(e.pid)
+        ok = k.Process32Next(snap, ctypes.byref(e))
+    k.CloseHandle(snap)
+    todo = [proc.pid]
+    for pid in todo:
+        todo += [c for c in kids.get(pid, []) if c not in todo]
+        h = k.OpenProcess(0x0800, False, pid)
+        if h:
+            (nt.NtSuspendProcess if on else nt.NtResumeProcess)(h)
+            k.CloseHandle(h)
+
+
 def kill_tree(proc):                   # 편집 프로세스와 그 아래 ffmpeg 까지 끝냄
     if proc.poll() is not None:
         return
@@ -574,7 +604,9 @@ class App(BASE):
         self.unify_shape()
         self.unify_scene()
         self.unify_roles()
+        self.interrupted, self.run_mode = [], "full"
         self.load_queue()
+        self.after(800, self.offer_resume)
         if self.view is None:
             self.preset_name.set(self.label_for(self.base_preset, self.screen_values()))
         for key in (*JOB_VALUES, *JOB_FLAGS):      # 여기서부터 고친 값은 고른 음원에 저장
@@ -972,6 +1004,9 @@ class App(BASE):
         self.run_btn.pack(side="left")
         self.stop_btn = ttk.Button(bar, text="중단", command=self.stop); self.stop_btn.pack(side="left", padx=6)
         self.stop_btn.state(["disabled"])
+        self.paused = False
+        self.pause_btn = ttk.Button(bar, text="일시정지", command=self.toggle_pause); self.pause_btn.pack(side="left")
+        self.pause_btn.state(["disabled"])
         self.cat_btn = ttk.Button(bar, text="파일 이어 붙이기", command=self.run_concat)
         for m, t in (("full", "전체"), ("sample", "미리듣기"), ("blow", "미미후 부분만"), ("analyze", "지워질 부분 확인")):
             ttk.Radiobutton(bar, text=t, variable=self.mode, value=m).pack(side="left", padx=8)
@@ -2162,7 +2197,9 @@ class App(BASE):
         if self.save_wait:
             self.after_cancel(self.save_wait); self.save_wait = None
         try:
-            write_json(os.path.join(self.base, "queue.json"), dict(jobs=self.jobs, keys=self.keys), 1)
+            write_json(os.path.join(self.base, "queue.json"), dict(jobs=self.jobs, keys=self.keys, mode=getattr(self, "run_mode", "full"), run=getattr(self, "left_run",
+                       [i for i in [getattr(self, "running", None), *getattr(self, "pending", [])] if i]
+                       or getattr(self, "interrupted", []))), 1)          # 묻기에 답하기 전에 꺼져도 남김
         except OSError:
             pass
 
@@ -2173,6 +2210,8 @@ class App(BASE):
                 with open(path, encoding="utf-8") as f:
                     data = json.load(f)
                 self.keys = data["keys"]
+                self.interrupted = data.get("run", [])
+                self.run_mode = data.get("mode", "full")
                 self.jobs = [dict(j, state="중단" if j["state"] == "진행 중" else j["state"])
                              for j in data["jobs"] if all(os.path.exists(p) for p in j["paths"])]
                 screen = self.screen_values()
@@ -2874,6 +2913,9 @@ class App(BASE):
             self.closing = False
             if not sure:
                 return
+        if self.paused:
+            self.toggle_pause()
+        self.left_run = [i for i in [self.running, *getattr(self, "pending", [])] if i]
         self.stopped, self.pending = True, []
         if self.proc is not None:               # 묻는 사이에 끝났을 수도 있음
             kill_tree(self.proc)
@@ -2993,6 +3035,7 @@ class App(BASE):
         if not self.save():
             return
         extra = ["--mode", self.mode.get()]
+        self.run_mode = self.mode.get()
         for key, flag in (("split", "--split"),):     # keep_order·trim 은 항목마다(next_job)
             if self.flags[key].get():
                 extra.append(flag)
@@ -3068,6 +3111,7 @@ class App(BASE):
                 cmd += [f"--{job['kind']}", job["paths"][0]]
             self.running, self.dirty, self.result_len = job["id"], False, ""
             self.set_state(job, "진행 중")
+            self.save_queue()
             self.show_preset_pick()
             if self.view == job["id"]:          # 지난 목록은 곧 새로 만들어지므로 비움
                 self.silence(); self.tree.delete(*self.tree.get_children()); self.draw()
@@ -3150,6 +3194,8 @@ class App(BASE):
         for b in (self.run_btn, self.cat_btn):
             b.state(["disabled"])
         self.stop_btn.state(["!disabled"])
+        self.paused = False
+        self.pause_btn.configure(text=i18n.tr("일시정지")); self.pause_btn.state(["!disabled"])
         kw = {}
         if sys.platform.startswith("win"):
             kw["creationflags"] = subprocess.CREATE_NO_WINDOW
@@ -3205,6 +3251,8 @@ class App(BASE):
 
     def finish(self, msg):
         self.proc = None
+        self.paused = False
+        self.pause_btn.configure(text=i18n.tr("일시정지")); self.pause_btn.state(["disabled"])
         ok = msg == "완료했습니다."
         self.append(f"\n{msg}\n")
         job = self.job(self.running)
@@ -3261,7 +3309,34 @@ class App(BASE):
         if not self.stopped:
             flash_taskbar(self)
 
+    def toggle_pause(self):
+        if self.proc is None or self.proc.poll() is not None:
+            return
+        self.paused = not self.paused
+        suspend_tree(self.proc, self.paused)
+        self.pause_btn.configure(text=i18n.tr("계속" if self.paused else "일시정지"))
+        if self.paused:
+            self.paused_at = time.time()
+            if getattr(self, "tick_id", None):
+                self.after_cancel(self.tick_id); self.tick_id = None
+            self.status.set(f"{self.label} · {i18n.tr('일시정지')}")
+        else:
+            self.started += time.time() - self.paused_at
+            self.tick()
+
+    def offer_resume(self):              # 끄거나 강제 종료해 남은 작업을 이어서
+        ids = [i for i in self.interrupted if self.job(i)]
+        yes = bool(ids) and self.proc is None and messagebox.askyesno(i18n.tr("이어서 하기"),
+            i18n.tr(f"중단된 작업이 {len(ids)}개 있습니다. 이어서 할까요?"), parent=self)
+        self.interrupted = []               # 답했으면 다시 묻지 않음
+        self.save_queue()
+        if yes:
+            self.mode.set(self.run_mode)    # 미리듣기 등을 하던 중이면 같은 방식으로
+            self.run_build(ids)
+
     def stop(self):
+        if self.paused:
+            self.toggle_pause()
         self.stopped, self.pending = True, []
         if self.proc is not None:
             kill_tree(self.proc)
