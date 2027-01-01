@@ -64,7 +64,7 @@ Languages: 한국어 · English · 日本語 · 中文
 | 자연스럽게 | 기본 균형 |
 | 원래 순서 그대로 | 각 귀의 장면을 녹음 순서대로 겹침 |
 | 좌우 균형 우선 | 양쪽 귀에 비슷한 소리가 나오게 맞춤 |
-| 원본 템포 | 말·노래·중앙 소리만 지우고 미미나메와 바람을 녹음 순서대로 바로 이어 붙임 |
+| 원본 템포 | 말·노래·중앙 소리만 지우고 미미나메와 바람을 녹음 순서대로 이어 붙임(잘린 자리에만 짧은 틈) |
 | 수면 | 부드럽고 느린 핥기 위주, 작은 음량 |
 | 깊은 수면 | 아주 작은 음량, 미미후 없음 |
 | 일정하게 | 빠르기와 또렷함이 중간인 소리 위주, 미미후 없음 |
@@ -73,7 +73,7 @@ Languages: 한국어 · English · 日本語 · 中文
 | 단일 음성 잡음 제거 | 겹치지 않고 원본 좌우 소리와 순서를 유지하며 말·노래·중앙 소리·무음을 삭제(음원 하나 전용) |
 | 뇌 핥기 | 원본 순서로 이어 붙이고 소리가 양쪽 귀를 계속 왕복 |
 
-- **원본 템포:** 기존 방식의 결과가 빠르게 느껴질 때 고르세요. 음원 하나와 좌우 CV 모두 됩니다. 작은 소리와 숨은 남기고, 아무 소리도 없는 곳만 최대 5초로 줄입니다(시간은 변경 가능). 좌우 CV의 분량이 달라도 긴 쪽을 자르지 않습니다.
+- **원본 템포:** 기존 방식의 결과가 빠르게 느껴질 때 고르세요. 음원 하나와 좌우 CV 모두 됩니다. 작은 소리와 숨은 남기고, 아무 소리도 없는 곳만 최대 5초로 줄입니다(시간은 변경 가능). 좌우 CV의 분량이 달라도 긴 쪽을 자르지 않습니다. 음원 하나일 때는 잘라낸 자리에 1초 틈을 두고(시간 변경 가능), 10초 이하의 짧은 핥기는 버리며(바람은 남김), 최소 장면 길이를 넣으면 그보다 짧은 반대쪽 전환은 좌우를 뒤집어 옆 장면에 합칩니다.
 - **뇌 핥기:** `뇌 핥기` 탭에서 이동 시간, 귀에 머무는 시간, 움직이는 폭과 횟수를 바꿀 수 있습니다. 다른 방식의 결과에도 켤 수 있습니다.
 
 ## 어떤 음원에 맞나
@@ -405,7 +405,7 @@ Speech recognition handles Japanese, Korean, English and Chinese without any set
 | Natural | Default balance |
 | Original order | Layers each ear's scenes in recording order |
 | Balanced L/R | Matches similar sounds on both ears |
-| Original tempo | Removes only talking, songs and center sounds, and joins ear licking and blows directly in recording order |
+| Original tempo | Removes only talking, songs and center sounds, and joins ear licking and blows in recording order (short gap only at cuts) |
 | Sleep | Mostly soft, slow licking at a lower volume |
 | Deep sleep | Very quiet, no ear blows |
 | Steady | Mostly medium speed and sharpness, no ear blows |
@@ -414,7 +414,7 @@ Speech recognition handles Japanese, Korean, English and Chinese without any set
 | Single-voice noise removal | No layering: keeps the original left/right sound and order, and removes talking, songs, center sounds and silence (single source only) |
 | Brain licking | Joins in the original order while the sound keeps travelling between both ears |
 
-- **Original tempo:** choose this if layered results feel too fast. It works with a single file and with two CVs. Quiet sounds and breaths are kept, and only completely silent stretches are shortened, to 5 s at most (adjustable). With two CVs of different length, the longer side is not cut.
+- **Original tempo:** choose this if layered results feel too fast. It works with a single file and with two CVs. Quiet sounds and breaths are kept, and only completely silent stretches are shortened, to 5 s at most (adjustable). With two CVs of different length, the longer side is not cut. With a single file, a 1 s gap is added at cuts (adjustable), licking of 10 s or less is dropped (blows are kept), and a minimum scene length mirrors shorter side changes into the neighboring scene.
 - **Brain licking:** the `Brain licking` tab sets travel time, time at each ear, movement width and number of moves. It can also be turned on for other modes.
 
 ## What audio works

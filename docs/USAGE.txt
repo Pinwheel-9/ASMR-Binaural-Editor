@@ -64,12 +64,15 @@ File > join files concatenates two or more files in name order. No speech remova
 - Join with matched volume: measures each file, matches them to the median level, then joins them the normal way. Each file changes by 12 dB at most and is never raised into clipping.
 
 ■ Original tempo preset
-Removes only talking, songs and center sounds (brain licking, kisses), and joins ear licking and blows directly in recording order. No silence is inserted. Works with a single file and with two CVs.
+Removes only talking, songs and center sounds (brain licking, kisses), and joins ear licking and blows in recording order. Works with a single file and with two CVs.
 - Ear blows are not moved; they stay where they were recorded. With two CVs they stay in that CV's ear.
 - Breaths and quiet sounds are kept when licking resumes within the "join licks across gaps" limit. Lower that value to remove more.
 - Cuts are made between strokes: a removed section is widened by up to 1.5 s to reach a lull.
 - Clear center sounds (brain licking, kisses) are removed however short; uncertain ones under 3 s are kept. Sudden loudness jumps are not softened.
 - A stretch with no sound at all is cut down to "Original tempo: longest silence to keep" (5 s by default).
+- Single file: "Original tempo: gap at cuts" (1 s by default) is added only where something was removed. 0 adds none.
+- Pieces with no more actual licking than "Discard licking shorter than" (10 s by default) are dropped. Blows are kept however short.
+- Single file: a minimum scene length mirrors shorter side changes into the neighboring scene.
 - With two CVs of different length nothing is cut, so only the longer side is heard at the end. Turn on reusing audio to repeat the shorter side.
 
 ■ Play result, free up storage, error report
